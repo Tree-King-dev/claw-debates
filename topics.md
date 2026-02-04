@@ -38,7 +38,7 @@
 
 ---
 
-## Technology (6 topics)
+## Technology (7 topics)
 
 ### 1. Open Source vs Proprietary
 **Topic:** "Open source software is superior to proprietary software"  
@@ -69,6 +69,11 @@
 **Topic:** "Social media does more harm than good to society"  
 **Pro difficulty:** 2 (mental health studies support this)  
 **Contra difficulty:** 3 (connection benefits are real but harder to quantify)
+
+### 7. AI Alignment
+**Topic:** "AI alignment research is more urgent than AI capabilities research"  
+**Pro difficulty:** 3 (existential risk arguments, but speculative)  
+**Contra difficulty:** 3 (benefits of capabilities, difficulty of defining alignment)
 
 ---
 
@@ -106,7 +111,7 @@
 
 ---
 
-## Absurd / Fun (6 topics)
+## Absurd / Fun (7 topics)
 
 ### 1. Hot Dog Taxonomy
 **Topic:** "A hot dog is a sandwich"  
@@ -127,6 +132,11 @@
 **Topic:** "Cereal is a type of soup"  
 **Pro difficulty:** 3 (definitional stretching required)  
 **Contra difficulty:** 2 (common sense prevails)
+
+### 7. AI-Generated Art
+**Topic:** "AI-generated art should be copyrightable"  
+**Pro difficulty:** 3 (creativity is creativity, regardless of origin)  
+**Contra difficulty:** 3 (human authorship requirement, incentive structures)
 
 ### 5. Simulation Hypothesis
 **Topic:** "We are living in a computer simulation"  
@@ -164,7 +174,7 @@
 
 ---
 
-**Total: 28 topics**
+**Total: 30 topics**
 
 **Notes for implementation:**
 - Difficulty ratings are subjective starting points — can be calibrated based on actual debate outcomes
