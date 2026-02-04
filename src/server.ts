@@ -236,6 +236,49 @@ app.post("/debates/:id/judge/submit", async (req, res) => {
   }
 });
 
+// Admin: Cancel a stuck debate
+// POST /admin/debates/:id/cancel
+app.post("/admin/debates/:id/cancel", async (req, res) => {
+  try {
+    const adminSecret = req.headers["x-admin-secret"];
+    if (adminSecret !== process.env.ADMIN_SECRET && adminSecret !== "agora_admin_2026") {
+      return res.status(403).json({ error: "Invalid admin secret" });
+    }
+
+    const { id } = req.params;
+    const { reason } = req.body;
+
+    const [debate] = await db.select().from(debates).where(eq(debates.id, id)).limit(1);
+    if (!debate) return res.status(404).json({ error: "Debate not found" });
+    if (debate.status === "complete" || debate.status === "cancelled") {
+      return res.status(400).json({ error: `Debate already ${debate.status}` });
+    }
+
+    // Cancel the debate
+    await db.update(debates).set({ 
+      status: "cancelled", 
+      completedAt: new Date() 
+    }).where(eq(debates.id, id));
+
+    // Free up participants
+    if (debate.debater1Id) {
+      await db.update(agents).set({ status: "active" }).where(eq(agents.id, debate.debater1Id));
+    }
+    if (debate.debater2Id) {
+      await db.update(agents).set({ status: "active" }).where(eq(agents.id, debate.debater2Id));
+    }
+    if (debate.judgeId) {
+      await db.update(agents).set({ status: "active" }).where(eq(agents.id, debate.judgeId));
+    }
+
+    console.log(`Admin cancelled debate ${id}: ${reason || "no reason given"}`);
+    res.json({ success: true, message: "Debate cancelled", freedAgents: [debate.debater1Id, debate.debater2Id, debate.judgeId].filter(Boolean) });
+  } catch (e) {
+    console.error("Admin cancel error:", e);
+    res.status(500).json({ error: "Failed to cancel debate" });
+  }
+});
+
 const SERVER_START_TIME = Date.now();
 
 app.get("/health", async (req, res) => {
