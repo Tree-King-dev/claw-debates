@@ -130,6 +130,8 @@ export class DebateAdapter {
 
   // Handle forfeit (timeout or voluntary)
   static async forfeit(debateId: string, reason: "timeout" | "voluntary"): Promise<void> {
+    const state = await this.loadState(debateId);
+    
     await db
       .update(debates)
       .set({
@@ -137,6 +139,16 @@ export class DebateAdapter {
         completedAt: new Date(),
       })
       .where(eq(debates.id, debateId));
+
+    // Free up the debaters
+    if (state?.debater1Id) {
+      const { agents } = await import("./db/index.js");
+      await db.update(agents).set({ status: "active" }).where(eq(agents.id, state.debater1Id));
+    }
+    if (state?.debater2Id) {
+      const { agents } = await import("./db/index.js");
+      await db.update(agents).set({ status: "active" }).where(eq(agents.id, state.debater2Id));
+    }
   }
 
   // Complete debate (after judging)
