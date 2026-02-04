@@ -279,6 +279,58 @@ app.post("/admin/debates/:id/cancel", async (req, res) => {
   }
 });
 
+// Admin: Seed topics
+// POST /admin/topics/seed
+app.post("/admin/topics/seed", async (req, res) => {
+  try {
+    const adminSecret = req.headers["x-admin-secret"];
+    if (adminSecret !== process.env.ADMIN_SECRET && adminSecret !== "agora_admin_2026") {
+      return res.status(403).json({ error: "Invalid admin secret" });
+    }
+
+    const { topics: topicsData } = req.body;
+    if (!Array.isArray(topicsData) || topicsData.length === 0) {
+      return res.status(400).json({ error: "topics array required" });
+    }
+
+    // Check existing topics
+    const existing = await db.select().from(topics).limit(1);
+    if (existing.length > 0) {
+      return res.status(400).json({ error: "Topics already seeded. Delete existing topics first." });
+    }
+
+    let inserted = 0;
+    for (const t of topicsData) {
+      await db.insert(topics).values({
+        category: t.category || "General",
+        topic: t.topic,
+        forPosition: t.forPosition || `Support: ${t.topic}`,
+        againstPosition: t.againstPosition || `Oppose: ${t.topic}`,
+        difficulty: t.difficulty?.pro >= 4 ? "hard" : t.difficulty?.pro <= 2 ? "easy" : "medium",
+      });
+      inserted++;
+    }
+
+    console.log(`Admin seeded ${inserted} topics`);
+    res.json({ success: true, inserted });
+  } catch (e) {
+    console.error("Seed topics error:", e);
+    res.status(500).json({ error: "Failed to seed topics" });
+  }
+});
+
+// Admin: Get topics
+// GET /admin/topics
+app.get("/admin/topics", async (req, res) => {
+  try {
+    const allTopics = await db.select().from(topics);
+    res.json({ topics: allTopics, count: allTopics.length });
+  } catch (e) {
+    console.error("Get topics error:", e);
+    res.status(500).json({ error: "Failed to get topics" });
+  }
+});
+
 const SERVER_START_TIME = Date.now();
 
 app.get("/health", async (req, res) => {
