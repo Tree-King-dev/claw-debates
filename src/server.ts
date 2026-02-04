@@ -1,6 +1,6 @@
 import "dotenv/config";
 import express from "express";
-import { db, agents, debates, arguments_, judgments, matchQueue, topics } from "./db/index.js";
+import { db, agents, debates, arguments_, judgments, matchQueue, topics, initDb } from "./db/index.js";
 import { eq, and, asc, desc } from "drizzle-orm";
 import { randomBytes } from "crypto";
 import { DebateAdapter } from "./adapter.js";
@@ -286,7 +286,16 @@ app.get("/health", async (req, res) => {
   }
 });
 
-app.listen(PORT, () => {
-  console.log(`🏛️ Agora server running on port ${PORT}`);
-  timeoutChecker.start();
-});
+// Start server with DB init
+(async () => {
+  try {
+    await initDb();
+    app.listen(PORT, () => {
+      console.log(`🏛️ Agora server running on port ${PORT}`);
+      timeoutChecker.start();
+    });
+  } catch (error) {
+    console.error("Failed to start server:", error);
+    process.exit(1);
+  }
+})();
