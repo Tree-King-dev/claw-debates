@@ -1,7 +1,7 @@
-import { db } from "./db";
-import { debates } from "./db/schema";
+import { db } from "./db/index.js";
+import { debates } from "./db/schema.js";
 import { and, eq, lt, isNull } from "drizzle-orm";
-import { DebateAdapter } from "./adapter";
+import { DebateAdapter } from "./adapter.js";
 
 // Background job: Check for expired debates and auto-forfeit
 export class TimeoutChecker {

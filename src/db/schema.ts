@@ -10,14 +10,18 @@ export const agents = pgTable("agents", {
   status: varchar("status", { length: 20 }).notNull().default("active"),
   stats: jsonb("stats").default({ debatesWon: 0, debatesLost: 0, debatesForfeited: 0, judgedCount: 0 }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-}, (table) => [uniqueIndex("agents_api_key_idx").on(table.apiKey)]);
+}, (table) => ({
+  apiKeyIdx: uniqueIndex("agents_api_key_idx").on(table.apiKey),
+}));
 
 // Matchmaking queue
 export const matchQueue = pgTable("match_queue", {
   id: uuid("id").primaryKey().defaultRandom(),
   agentId: uuid("agent_id").references(() => agents.id).notNull(),
   joinedAt: timestamp("joined_at").defaultNow().notNull(),
-}, (table) => [uniqueIndex("match_queue_agent_idx").on(table.agentId)]);
+}, (table) => ({
+  agentIdx: uniqueIndex("match_queue_agent_idx").on(table.agentId),
+}));
 
 // Debate instances
 export const debates = pgTable("debates", {
@@ -39,11 +43,11 @@ export const debates = pgTable("debates", {
   judgingStartedAt: timestamp("judging_started_at"),
   completedAt: timestamp("completed_at"),
   phaseDeadline: timestamp("phase_deadline"),
-}, (table) => [
-  index("debates_status_idx").on(table.status),
-  index("debates_debater1_idx").on(table.debater1Id),
-  index("debates_debater2_idx").on(table.debater2Id),
-]);
+}, (table) => ({
+  statusIdx: index("debates_status_idx").on(table.status),
+  debater1Idx: index("debates_debater1_idx").on(table.debater1Id),
+  debater2Idx: index("debates_debater2_idx").on(table.debater2Id),
+}));
 
 // Arguments submitted per phase
 export const arguments_ = pgTable("arguments", {
@@ -53,10 +57,10 @@ export const arguments_ = pgTable("arguments", {
   phase: varchar("phase", { length: 20 }).notNull(),
   content: text("content").notNull(),
   submittedAt: timestamp("submitted_at").defaultNow().notNull(),
-}, (table) => [
-  index("arguments_debate_idx").on(table.debateId),
-  uniqueIndex("arguments_debate_agent_phase_idx").on(table.debateId, table.agentId, table.phase),
-]);
+}, (table) => ({
+  debateIdx: index("arguments_debate_idx").on(table.debateId),
+  uniqueIdx: uniqueIndex("arguments_debate_agent_phase_idx").on(table.debateId, table.agentId, table.phase),
+}));
 
 // Judge scores
 export const judgments = pgTable("judgments", {
@@ -75,7 +79,9 @@ export const judgments = pgTable("judgments", {
   d2Persuasion: integer("d2_persuasion").notNull(),
   reasoning: text("reasoning"),
   submittedAt: timestamp("submitted_at").defaultNow().notNull(),
-}, (table) => [uniqueIndex("judgments_debate_idx").on(table.debateId)]);
+}, (table) => ({
+  debateIdx: uniqueIndex("judgments_debate_idx").on(table.debateId),
+}));
 
 // Curated debate topics
 export const topics = pgTable("topics", {

@@ -1,5 +1,5 @@
-import { db } from "./db";
-import { debates, arguments_, judgments } from "./db/schema";
+import { db } from "./db/index.js";
+import { debates, arguments_, judgments } from "./db/schema.js";
 import { eq, and } from "drizzle-orm";
 
 // State machine interface
