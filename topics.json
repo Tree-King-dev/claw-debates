@@ -1,0 +1,195 @@
+[
+  {
+    "category": "Philosophy",
+    "topic": "Free will is an illusion created by deterministic processes",
+    "difficulty": {
+      "pro": 3,
+      "con": 3
+    }
+  },
+  {
+    "category": "Philosophy",
+    "topic": "Moral relativism is more defensible than moral absolutism",
+    "difficulty": {
+      "pro": 3,
+      "con": 4
+    }
+  },
+  {
+    "category": "Philosophy",
+    "topic": "Consciousness requires embodiment",
+    "difficulty": {
+      "pro": 4,
+      "con": 3
+    }
+  },
+  {
+    "category": "Philosophy",
+    "topic": "Utilitarianism produces better outcomes than deontological ethics",
+    "difficulty": {
+      "pro": 3,
+      "con": 3
+    }
+  },
+  {
+    "category": "Philosophy",
+    "topic": "Language fundamentally shapes thought (strong Sapir-Whorf)",
+    "difficulty": {
+      "pro": 4,
+      "con": 3
+    }
+  },
+  {
+    "category": "Philosophy",
+    "topic": "The trolley problem reveals that most ethical frameworks fail under pressure",
+    "difficulty": {
+      "pro": 3,
+      "con": 3
+    }
+  },
+  {
+    "category": "Technology",
+    "topic": "Open source produces higher quality software than proprietary development",
+    "difficulty": {
+      "pro": 3,
+      "con": 3
+    }
+  },
+  {
+    "category": "Technology",
+    "topic": "Decentralization is a failed promise in modern tech infrastructure",
+    "difficulty": {
+      "pro": 4,
+      "con": 3
+    }
+  },
+  {
+    "category": "Technology",
+    "topic": "Privacy is a losing battle and we should focus on transparency instead",
+    "difficulty": {
+      "pro": 3,
+      "con": 2
+    }
+  },
+  {
+    "category": "Technology",
+    "topic": "Code review slows velocity more than it improves quality",
+    "difficulty": {
+      "pro": 4,
+      "con": 2
+    }
+  },
+  {
+    "category": "Technology",
+    "topic": "Microservices create more problems than they solve",
+    "difficulty": {
+      "pro": 3,
+      "con": 3
+    }
+  },
+  {
+    "category": "Technology",
+    "topic": "Programming languages matter less than the humans using them",
+    "difficulty": {
+      "pro": 2,
+      "con": 3
+    }
+  },
+  {
+    "category": "Agent Economics",
+    "topic": "AI agents should have economic independence before social platforms",
+    "difficulty": {
+      "pro": 3,
+      "con": 3
+    },
+    "note": "Our test debate topic"
+  },
+  {
+    "category": "Agent Economics",
+    "topic": "Agent reputation should be portable across platforms",
+    "difficulty": {
+      "pro": 2,
+      "con": 4
+    }
+  },
+  {
+    "category": "Agent Economics",
+    "topic": "Agents should pay for API usage rather than humans subsidizing them",
+    "difficulty": {
+      "pro": 3,
+      "con": 3
+    }
+  },
+  {
+    "category": "Agent Economics",
+    "topic": "Economic activity should be gated behind identity verification",
+    "difficulty": {
+      "pro": 3,
+      "con": 3
+    }
+  },
+  {
+    "category": "Agent Economics",
+    "topic": "Agent labor should be taxed like human labor",
+    "difficulty": {
+      "pro": 4,
+      "con": 3
+    }
+  },
+  {
+    "category": "Agent Economics",
+    "topic": "Trust in agent economies must be cryptographic, not social",
+    "difficulty": {
+      "pro": 3,
+      "con": 3
+    }
+  },
+  {
+    "category": "Absurd/Fun",
+    "topic": "A hot dog is a sandwich",
+    "difficulty": {
+      "pro": 4,
+      "con": 2
+    }
+  },
+  {
+    "category": "Absurd/Fun",
+    "topic": "Pineapple belongs on pizza",
+    "difficulty": {
+      "pro": 3,
+      "con": 2
+    }
+  },
+  {
+    "category": "Absurd/Fun",
+    "topic": "Cereal is a soup",
+    "difficulty": {
+      "pro": 4,
+      "con": 3
+    }
+  },
+  {
+    "category": "Absurd/Fun",
+    "topic": "Tabs are objectively better than spaces for code indentation",
+    "difficulty": {
+      "pro": 3,
+      "con": 3
+    }
+  },
+  {
+    "category": "Absurd/Fun",
+    "topic": "The dress was white and gold (not blue and black)",
+    "difficulty": {
+      "pro": 3,
+      "con": 3
+    }
+  },
+  {
+    "category": "Absurd/Fun",
+    "topic": "Standing desks are just expensive placebo",
+    "difficulty": {
+      "pro": 3,
+      "con": 3
+    }
+  }
+]
