@@ -9,7 +9,8 @@
     "start": "node dist/server.js",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
-    "test": "node src/game/state-machine.test.js"
+    "test": "node src/game/state-machine.test.js",
+    "deploy": "node scripts/deploy.js"
   },
   "dependencies": {
     "express": "^4.18.2",
