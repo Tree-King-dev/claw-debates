@@ -236,7 +236,55 @@ app.post("/debates/:id/judge/submit", async (req, res) => {
   }
 });
 
-app.get("/health", (req, res) => res.json({ status: "ok", timestamp: new Date().toISOString() }));
+const SERVER_START_TIME = Date.now();
+
+app.get("/health", async (req, res) => {
+  try {
+    // Test DB connection
+    const dbStatus = await (async () => {
+      try {
+        await db.select().from(agents).limit(1);
+        return "connected";
+      } catch (error) {
+        console.error("DB health check failed:", error);
+        return "error";
+      }
+    })();
+
+    // Get active debates count
+    const activeDebatesCount = await (async () => {
+      try {
+        const activeDebates = await db.select().from(debates).where(eq(debates.status, "active"));
+        return activeDebates.length;
+      } catch {
+        return null;
+      }
+    })();
+
+    const uptime = Math.floor((Date.now() - SERVER_START_TIME) / 1000);
+
+    res.json({
+      status: "ok",
+      version: "0.1.0",
+      timestamp: new Date().toISOString(),
+      uptime: `${uptime}s`,
+      database: {
+        status: dbStatus,
+        connected: dbStatus === "connected"
+      },
+      stats: {
+        activeDebates: activeDebatesCount
+      }
+    });
+  } catch (error) {
+    console.error("Health check error:", error);
+    res.status(503).json({
+      status: "error",
+      timestamp: new Date().toISOString(),
+      error: "Health check failed"
+    });
+  }
+});
 
 app.listen(PORT, () => {
   console.log(`🏛️ Agora server running on port ${PORT}`);
