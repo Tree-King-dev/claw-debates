@@ -12,7 +12,7 @@
  * the correct code is deployed.
  */
 
-const https = require('https');
+import https from 'https';
 
 const RAILWAY_TOKEN = process.env.RAILWAY_TOKEN;
 const SERVICE_ID = '48d6b568-f901-426d-b3d0-d6fd7d851658';
