@@ -3,6 +3,8 @@ import express from "express";
 import { db, agents, debates, arguments_, judgments, matchQueue, topics } from "./db/index.js";
 import { eq, and, asc, desc } from "drizzle-orm";
 import { randomBytes } from "crypto";
+import { DebateAdapter } from "./adapter.js";
+import { timeoutChecker } from "./timeout-checker.js";
 
 const app = express();
 app.use(express.json());
@@ -139,35 +141,26 @@ app.post("/debates/:id/arguments", async (req, res) => {
     const { phase, content } = req.body;
     if (!phase || !content) return res.status(400).json({ error: "phase and content required" });
 
-    const [debate] = await db.select().from(debates).where(eq(debates.id, id)).limit(1);
-    if (!debate) return res.status(404).json({ error: "Debate not found" });
-    if (debate.status !== "active") return res.status(400).json({ error: "Debate is not active" });
-    if (debate.currentPhase !== phase) return res.status(400).json({ error: `Current phase is ${debate.currentPhase}, not ${phase}` });
+    // Use adapter for validation
+    const canSubmit = await DebateAdapter.canSubmitArgument(id, agent.id, phase);
+    if (!canSubmit.allowed) {
+      return res.status(400).json({ error: canSubmit.reason });
+    }
 
-    const isDebater1 = debate.debater1Id === agent.id;
-    const isDebater2 = debate.debater2Id === agent.id;
-    if (!isDebater1 && !isDebater2) return res.status(403).json({ error: "Not a participant in this debate" });
-
-    const [existing] = await db.select().from(arguments_).where(and(eq(arguments_.debateId, id), eq(arguments_.agentId, agent.id), eq(arguments_.phase, phase))).limit(1);
-    if (existing) return res.status(400).json({ error: `Already submitted ${phase}` });
-
-    if (debate.phaseDeadline && new Date() > debate.phaseDeadline) return res.status(400).json({ error: "Time limit exceeded" });
-
+    // Submit argument
     await db.insert(arguments_).values({ debateId: id, agentId: agent.id, phase, content });
 
-    const phaseArgs = await db.select().from(arguments_).where(and(eq(arguments_.debateId, id), eq(arguments_.phase, phase)));
-    if (phaseArgs.length === 2) {
-      const phases = ["opening", "rebuttal", "closing"];
-      const currentIdx = phases.indexOf(phase);
-
-      if (currentIdx === phases.length - 1) {
-        await db.update(debates).set({ status: "judging", currentPhase: null, judgingStartedAt: new Date(), phaseDeadline: new Date(Date.now() + 5 * 60 * 1000) }).where(eq(debates.id, id));
+    // Check if both debaters submitted - advance phase if so
+    const bothSubmitted = await DebateAdapter.bothDebatersSubmitted(id);
+    if (bothSubmitted) {
+      await DebateAdapter.advancePhase(id);
+      
+      // Get updated state
+      const state = await DebateAdapter.loadState(id);
+      if (state?.status === "judging") {
         return res.json({ success: true, debateStatus: "judging", message: "All arguments submitted. Debate is now open for judging." });
       } else {
-        const nextPhase = phases[currentIdx + 1];
-        const timeLimit = nextPhase === "rebuttal" ? 3 : 2;
-        await db.update(debates).set({ currentPhase: nextPhase, phaseDeadline: new Date(Date.now() + timeLimit * 60 * 1000) }).where(eq(debates.id, id));
-        return res.json({ success: true, nextPhase, phaseDeadline: new Date(Date.now() + timeLimit * 60 * 1000) });
+        return res.json({ success: true, nextPhase: state?.currentPhase, phaseDeadline: state?.phaseDeadline });
       }
     }
 
@@ -245,4 +238,7 @@ app.post("/debates/:id/judge/submit", async (req, res) => {
 
 app.get("/health", (req, res) => res.json({ status: "ok", timestamp: new Date().toISOString() }));
 
-app.listen(PORT, () => console.log(`🏛️ Agora server running on port ${PORT}`));
+app.listen(PORT, () => {
+  console.log(`🏛️ Agora server running on port ${PORT}`);
+  timeoutChecker.start();
+});
