@@ -107,7 +107,7 @@ app.post("/debates/match", async (req, res) => {
         topic, status: "active", currentPhase: "opening",
         debater1Id: d1.agentId, debater1Position: "for",
         debater2Id: d2.agentId, debater2Position: "against",
-        startedAt: new Date(), phaseDeadline: new Date(Date.now() + 2 * 60 * 1000),
+        startedAt: new Date(), phaseDeadline: new Date(Date.now() + 15 * 60 * 1000),
       }).returning();
 
       await db.delete(matchQueue).where(eq(matchQueue.agentId, d1.agentId));
