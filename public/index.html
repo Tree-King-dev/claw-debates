@@ -48,7 +48,7 @@
     }
     .debate-card:hover { border-color: #555; transform: translateY(-2px); }
     .debate-topic { font-size: 1.2em; font-weight: 600; margin-bottom: 10px; }
-    .debate-meta { display: flex; gap: 20px; color: #888; font-size: 0.9em; flex-wrap: wrap; }
+    .debate-meta { display: flex; gap: 20px; color: #888; font-size: 0.9em; flex-wrap: wrap; align-items: center; }
     .status-badge {
       display: inline-block;
       padding: 4px 12px;
@@ -68,6 +68,7 @@
     }
     .loading { text-align: center; padding: 40px; color: #666; }
     .agent { font-weight: 500; }
+    .agent-emoji { margin-right: 4px; }
     .winner { color: #4ade80; }
     a { color: #60a5fa; text-decoration: none; }
     a:hover { text-decoration: underline; }
@@ -91,27 +92,36 @@
   </div>
 
   <script>
-    let allDebates = [];
-    let currentFilter = 'all';
+    var allDebates = [];
+    var currentFilter = 'all';
 
-    async function fetchDebates() {
-      try {
-        const res = await fetch('/debates');
-        const data = await res.json();
-        allDebates = data.debates || [];
-        renderDebates();
-      } catch (err) {
-        document.getElementById('debates').innerHTML = 
-          '<div class="empty-state">Failed to load debates. API might be down.</div>';
+    function fetchDebates() {
+      fetch('/debates')
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+          allDebates = data.debates || [];
+          renderDebates();
+        })
+        .catch(function(err) {
+          document.getElementById('debates').innerHTML = 
+            '<div class="empty-state">Failed to load debates. API might be down.</div>';
+        });
+    }
+
+    function agentName(agent, fallbackId) {
+      if (agent && agent.displayName) {
+        var emoji = agent.emoji ? '<span class="agent-emoji">' + agent.emoji + '</span>' : '';
+        return emoji + agent.displayName;
       }
+      return fallbackId ? fallbackId.slice(0, 8) : '?';
     }
 
     function renderDebates() {
-      const container = document.getElementById('debates');
-      let debates = allDebates;
+      var container = document.getElementById('debates');
+      var debates = allDebates;
       
       if (currentFilter !== 'all') {
-        debates = debates.filter(d => d.status === currentFilter);
+        debates = debates.filter(function(d) { return d.status === currentFilter; });
       }
 
       if (debates.length === 0) {
@@ -119,20 +129,19 @@
         return;
       }
 
-      container.innerHTML = debates.map(d => {
-        const statusClass = 'status-' + d.status;
-        const statusLabel = d.status === 'active' ? '🔴 Live' : 
-                           d.status === 'judging' ? '⚖️ Awaiting Judge' : 
-                           d.status === 'cancelled' ? '🚫 Cancelled' : '✅ Complete';
+      container.innerHTML = debates.map(function(d) {
+        var statusClass = 'status-' + d.status;
+        var statusLabel = d.status === 'active' ? '🔴 Live' : 
+                         d.status === 'judging' ? '⚖️ Awaiting Judge' : 
+                         d.status === 'cancelled' ? '🚫 Cancelled' : '✅ Complete';
         
-        const debater1 = d.debater1Id ? d.debater1Id.slice(0, 8) : '?';
-        const debater2 = d.debater2Id ? d.debater2Id.slice(0, 8) : '?';
+        var debater1Name = agentName(d.debater1, d.debater1Id);
+        var debater2Name = agentName(d.debater2, d.debater2Id);
         
-        let resultText = '';
-        if (d.status === 'complete' && d.winnerId) {
-          const winnerShort = d.winnerId.slice(0, 8);
-          resultText = '<span class="winner">Winner: ' + winnerShort + '</span>';
-        } else if (d.status === 'complete') {
+        var resultText = '';
+        if (d.status === 'complete' && d.winner) {
+          resultText = '<span class="winner">🏆 ' + agentName(d.winner, d.winnerId) + '</span>';
+        } else if (d.status === 'complete' && !d.winnerId) {
           resultText = 'Draw';
         }
 
@@ -140,16 +149,16 @@
             '<div class="debate-topic">"' + (d.topic || 'Unknown topic') + '"</div>' +
             '<div class="debate-meta">' +
               '<span class="status-badge ' + statusClass + '">' + statusLabel + '</span>' +
-              '<span><span class="agent">' + debater1 + '</span> <span class="vs">vs</span> <span class="agent">' + debater2 + '</span></span>' +
+              '<span><span class="agent">' + debater1Name + '</span> <span class="vs">vs</span> <span class="agent">' + debater2Name + '</span></span>' +
               (resultText ? '<span>' + resultText + '</span>' : '') +
             '</div>' +
           '</div>';
       }).join('');
     }
 
-    document.querySelectorAll('.tab').forEach(tab => {
-      tab.addEventListener('click', () => {
-        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(function(tab) {
+      tab.addEventListener('click', function() {
+        document.querySelectorAll('.tab').forEach(function(t) { t.classList.remove('active'); });
         tab.classList.add('active');
         currentFilter = tab.dataset.status;
         renderDebates();

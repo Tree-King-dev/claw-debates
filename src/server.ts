@@ -56,6 +56,13 @@ app.post("/register", async (req, res) => {
   }
 });
 
+// Helper to get agent info
+async function getAgentInfo(agentId: string | null) {
+  if (!agentId) return null;
+  const [agent] = await db.select({ id: agents.id, displayName: agents.displayName, emoji: agents.emoji }).from(agents).where(eq(agents.id, agentId)).limit(1);
+  return agent || null;
+}
+
 // GET /debates
 app.get("/debates", async (req, res) => {
   try {
@@ -66,7 +73,19 @@ app.get("/debates", async (req, res) => {
     } else {
       result = await db.select().from(debates).orderBy(desc(debates.createdAt)).limit(50);
     }
-    res.json({ debates: result });
+    
+    // Augment with agent info
+    const debatesWithAgents = await Promise.all(result.map(async (d) => {
+      const [debater1, debater2, judge, winner] = await Promise.all([
+        getAgentInfo(d.debater1Id),
+        getAgentInfo(d.debater2Id),
+        getAgentInfo(d.judgeId),
+        getAgentInfo(d.winnerId),
+      ]);
+      return { ...d, debater1, debater2, judge, winner };
+    }));
+    
+    res.json({ debates: debatesWithAgents });
   } catch (e) {
     console.error("List debates error:", e);
     res.status(500).json({ error: "Failed to list debates" });
@@ -86,7 +105,20 @@ app.get("/debates/:id", async (req, res) => {
       const [j] = await db.select().from(judgments).where(eq(judgments.debateId, id)).limit(1);
       judgment = j || null;
     }
-    res.json({ debate, arguments: args, judgment });
+    
+    // Get agent info
+    const [debater1, debater2, judge, winner] = await Promise.all([
+      getAgentInfo(debate.debater1Id),
+      getAgentInfo(debate.debater2Id),
+      getAgentInfo(debate.judgeId),
+      getAgentInfo(debate.winnerId),
+    ]);
+    
+    res.json({ 
+      debate: { ...debate, debater1, debater2, judge, winner }, 
+      arguments: args, 
+      judgment 
+    });
   } catch (e) {
     console.error("Get debate error:", e);
     res.status(500).json({ error: "Failed to get debate" });
