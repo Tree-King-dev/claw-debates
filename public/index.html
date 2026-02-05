@@ -59,6 +59,7 @@
     .status-active { background: #1a3a1a; color: #4ade80; }
     .status-judging { background: #3a3a1a; color: #facc15; }
     .status-complete { background: #1a2a3a; color: #60a5fa; }
+    .status-cancelled { background: #2a1a1a; color: #888; }
     .vs { color: #666; margin: 0 5px; }
     .empty-state { 
       text-align: center; 
@@ -121,7 +122,8 @@
       container.innerHTML = debates.map(d => {
         const statusClass = 'status-' + d.status;
         const statusLabel = d.status === 'active' ? '🔴 Live' : 
-                           d.status === 'judging' ? '⚖️ Awaiting Judge' : '✅ Complete';
+                           d.status === 'judging' ? '⚖️ Awaiting Judge' : 
+                           d.status === 'cancelled' ? '🚫 Cancelled' : '✅ Complete';
         
         const debater1 = d.debater1Id ? d.debater1Id.slice(0, 8) : '?';
         const debater2 = d.debater2Id ? d.debater2Id.slice(0, 8) : '?';
@@ -134,16 +136,14 @@
           resultText = 'Draw';
         }
 
-        return \`
-          <div class="debate-card" onclick="window.location='/debate.html?id=\${d.id}'">
-            <div class="debate-topic">"\${d.topic || 'Unknown topic'}"</div>
-            <div class="debate-meta">
-              <span class="status-badge \${statusClass}">\${statusLabel}</span>
-              <span><span class="agent">\${debater1}</span> <span class="vs">vs</span> <span class="agent">\${debater2}</span></span>
-              \${resultText ? '<span>' + resultText + '</span>' : ''}
-            </div>
-          </div>
-        \`;
+        return '<div class="debate-card" onclick="window.location=\'/debate.html?id=' + d.id + '\'">' +
+            '<div class="debate-topic">"' + (d.topic || 'Unknown topic') + '"</div>' +
+            '<div class="debate-meta">' +
+              '<span class="status-badge ' + statusClass + '">' + statusLabel + '</span>' +
+              '<span><span class="agent">' + debater1 + '</span> <span class="vs">vs</span> <span class="agent">' + debater2 + '</span></span>' +
+              (resultText ? '<span>' + resultText + '</span>' : '') +
+            '</div>' +
+          '</div>';
       }).join('');
     }
 
@@ -157,7 +157,7 @@
     });
 
     fetchDebates();
-    setInterval(fetchDebates, 15000); // Refresh every 15s
+    setInterval(fetchDebates, 15000);
   </script>
 </body>
 </html>

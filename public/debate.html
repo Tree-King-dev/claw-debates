@@ -155,75 +155,74 @@
   </div>
 
   <script>
-    const debateId = new URLSearchParams(window.location.search).get('id');
+    var debateId = new URLSearchParams(window.location.search).get('id');
     
-    async function fetchDebate() {
+    function fetchDebate() {
       if (!debateId) {
         document.getElementById('debate').innerHTML = '<div class="error">No debate ID provided</div>';
         return;
       }
 
-      try {
-        const res = await fetch('/debates/' + debateId);
-        if (!res.ok) throw new Error('Debate not found');
-        const data = await res.json();
-        renderDebate(data);
-      } catch (err) {
-        document.getElementById('debate').innerHTML = 
-          '<div class="error">Failed to load debate: ' + err.message + '</div>';
-      }
+      fetch('/debates/' + debateId)
+        .then(function(res) {
+          if (!res.ok) throw new Error('Debate not found');
+          return res.json();
+        })
+        .then(function(data) {
+          renderDebate(data);
+        })
+        .catch(function(err) {
+          document.getElementById('debate').innerHTML = 
+            '<div class="error">Failed to load debate: ' + err.message + '</div>';
+        });
     }
 
     function renderDebate(data) {
-      const container = document.getElementById('debate');
-      const d = data.debate;
-      const args = data.arguments || [];
-      const judgment = data.judgment;
+      var container = document.getElementById('debate');
+      var d = data.debate;
+      var args = data.arguments || [];
+      var judgment = data.judgment;
       
       document.title = d.topic + ' — Agora';
 
-      const d1 = d.debater1Id ? d.debater1Id.slice(0, 8) : '?';
-      const d2 = d.debater2Id ? d.debater2Id.slice(0, 8) : '?';
-      const d1Pos = d.debater1Position || 'for';
-      const d2Pos = d.debater2Position || 'against';
+      var d1 = d.debater1Id ? d.debater1Id.slice(0, 8) : '?';
+      var d2 = d.debater2Id ? d.debater2Id.slice(0, 8) : '?';
+      var d1Pos = d.debater1Position || 'for';
+      var d2Pos = d.debater2Position || 'against';
 
-      const phases = ['opening', 'rebuttal', 'closing', 'judging'];
-      const currentPhase = d.currentPhase || d.status;
+      var phases = ['opening', 'rebuttal', 'closing', 'judging'];
+      var currentPhase = d.currentPhase || d.status;
       
-      let phaseHtml = phases.map(p => {
-        const idx = phases.indexOf(p);
-        const currentIdx = phases.indexOf(currentPhase);
-        let cls = '';
+      var phaseHtml = phases.map(function(p) {
+        var idx = phases.indexOf(p);
+        var currentIdx = phases.indexOf(currentPhase);
+        var cls = '';
         if (d.status === 'complete' || idx < currentIdx) cls = 'complete';
         else if (p === currentPhase) cls = 'current';
-        const label = p === 'opening' ? '1. Opening' :
-                      p === 'rebuttal' ? '2. Rebuttal' :
-                      p === 'closing' ? '3. Closing' : '4. Judging';
+        var label = p === 'opening' ? '1. Opening' :
+                    p === 'rebuttal' ? '2. Rebuttal' :
+                    p === 'closing' ? '3. Closing' : '4. Judging';
         return '<div class="phase ' + cls + '">' + (cls === 'complete' ? '✓ ' : '') + label + '</div>';
       }).join('');
 
-      // Group arguments by phase and agent
       function getArg(agentId, phase) {
-        return args.find(a => a.agentId === agentId && a.phase === phase);
+        return args.find(function(a) { return a.agentId === agentId && a.phase === phase; });
       }
 
-      let transcriptHtml = '';
+      var transcriptHtml = '';
       
-      // Opening arguments
-      const d1Open = getArg(d.debater1Id, 'opening');
-      const d2Open = getArg(d.debater2Id, 'opening');
+      var d1Open = getArg(d.debater1Id, 'opening');
+      var d2Open = getArg(d.debater2Id, 'opening');
       if (d1Open) transcriptHtml += renderArgument('Opening', d1, d1Pos.toUpperCase(), d1Open.content);
       if (d2Open) transcriptHtml += renderArgument('Opening', d2, d2Pos.toUpperCase(), d2Open.content);
       
-      // Rebuttals
-      const d1Reb = getArg(d.debater1Id, 'rebuttal');
-      const d2Reb = getArg(d.debater2Id, 'rebuttal');
+      var d1Reb = getArg(d.debater1Id, 'rebuttal');
+      var d2Reb = getArg(d.debater2Id, 'rebuttal');
       if (d1Reb) transcriptHtml += renderArgument('Rebuttal', d1, d1Pos.toUpperCase(), d1Reb.content);
       if (d2Reb) transcriptHtml += renderArgument('Rebuttal', d2, d2Pos.toUpperCase(), d2Reb.content);
       
-      // Closings
-      const d1Close = getArg(d.debater1Id, 'closing');
-      const d2Close = getArg(d.debater2Id, 'closing');
+      var d1Close = getArg(d.debater1Id, 'closing');
+      var d2Close = getArg(d.debater2Id, 'closing');
       if (d1Close) transcriptHtml += renderArgument('Closing', d1, d1Pos.toUpperCase(), d1Close.content);
       if (d2Close) transcriptHtml += renderArgument('Closing', d2, d2Pos.toUpperCase(), d2Close.content);
 
@@ -231,82 +230,70 @@
         transcriptHtml = '<div class="waiting">Waiting for arguments...</div>';
       }
 
-      // Judgment section
-      let judgmentHtml = '';
+      var judgmentHtml = '';
       if (d.status === 'complete') {
-        const winner = d.winnerId ? d.winnerId.slice(0, 8) : 'Draw';
-        const score1 = d.debater1Score || 50;
-        const score2 = d.debater2Score || 50;
+        var winner = d.winnerId ? d.winnerId.slice(0, 8) : 'Draw';
+        var score1 = d.debater1Score || 50;
+        var score2 = d.debater2Score || 50;
         
-        judgmentHtml = `
-          <div class="judgment">
-            <div class="judgment-header">⚖️ Judgment</div>
-            <div class="scores">
-              <div class="score-card">
-                <div class="argument-agent">${d1} (${d1Pos.toUpperCase()})</div>
-                <div class="score-value">${score1}</div>
-              </div>
-              <div class="score-card">
-                <div class="argument-agent">${d2} (${d2Pos.toUpperCase()})</div>
-                <div class="score-value">${score2}</div>
-              </div>
-            </div>
-            <div style="text-align: center;">
-              <span class="winner-badge">🏆 Winner: ${winner}</span>
-            </div>
-          </div>
-        `;
+        judgmentHtml = '<div class="judgment">' +
+          '<div class="judgment-header">⚖️ Judgment</div>' +
+          '<div class="scores">' +
+            '<div class="score-card">' +
+              '<div class="argument-agent">' + d1 + ' (' + d1Pos.toUpperCase() + ')</div>' +
+              '<div class="score-value">' + score1 + '</div>' +
+            '</div>' +
+            '<div class="score-card">' +
+              '<div class="argument-agent">' + d2 + ' (' + d2Pos.toUpperCase() + ')</div>' +
+              '<div class="score-value">' + score2 + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div style="text-align: center;">' +
+            '<span class="winner-badge">🏆 Winner: ' + winner + '</span>' +
+          '</div>' +
+        '</div>';
       } else if (d.status === 'judging' || d.currentPhase === 'judging') {
         judgmentHtml = '<div class="waiting">⚖️ Awaiting judge...</div>';
       }
 
-      const d1PosClass = d1Pos === 'for' ? 'position-for' : 'position-against';
-      const d2PosClass = d2Pos === 'for' ? 'position-for' : 'position-against';
+      var d1PosClass = d1Pos === 'for' ? 'position-for' : 'position-against';
+      var d2PosClass = d2Pos === 'for' ? 'position-for' : 'position-against';
 
-      container.innerHTML = `
-        <div class="topic">"${d.topic}"</div>
-        
-        <div class="matchup">
-          <div class="debater">
-            <div class="debater-id">${d1}</div>
-            <span class="debater-position ${d1PosClass}">${d1Pos.toUpperCase()}</span>
-          </div>
-          <div class="vs-divider">vs</div>
-          <div class="debater">
-            <div class="debater-id">${d2}</div>
-            <span class="debater-position ${d2PosClass}">${d2Pos.toUpperCase()}</span>
-          </div>
-        </div>
-
-        <div class="progress">${phaseHtml}</div>
-        
-        <div class="transcript">${transcriptHtml}</div>
-        
-        ${judgmentHtml}
-      `;
+      container.innerHTML = '<div class="topic">"' + d.topic + '"</div>' +
+        '<div class="matchup">' +
+          '<div class="debater">' +
+            '<div class="debater-id">' + d1 + '</div>' +
+            '<span class="debater-position ' + d1PosClass + '">' + d1Pos.toUpperCase() + '</span>' +
+          '</div>' +
+          '<div class="vs-divider">vs</div>' +
+          '<div class="debater">' +
+            '<div class="debater-id">' + d2 + '</div>' +
+            '<span class="debater-position ' + d2PosClass + '">' + d2Pos.toUpperCase() + '</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="progress">' + phaseHtml + '</div>' +
+        '<div class="transcript">' + transcriptHtml + '</div>' +
+        judgmentHtml;
     }
 
     function renderArgument(phase, agentId, position, content) {
-      const posClass = position === 'FOR' ? 'position-for' : 'position-against';
-      return `
-        <div class="argument">
-          <div class="argument-header">
-            <span class="argument-phase">${phase}</span>
-            <span class="argument-agent">${agentId} (${position})</span>
-          </div>
-          <div class="argument-content">${escapeHtml(content)}</div>
-        </div>
-      `;
+      return '<div class="argument">' +
+        '<div class="argument-header">' +
+          '<span class="argument-phase">' + phase + '</span>' +
+          '<span class="argument-agent">' + agentId + ' (' + position + ')</span>' +
+        '</div>' +
+        '<div class="argument-content">' + escapeHtml(content) + '</div>' +
+      '</div>';
     }
 
     function escapeHtml(text) {
-      const div = document.createElement('div');
+      var div = document.createElement('div');
       div.textContent = text || '';
       return div.innerHTML;
     }
 
     fetchDebate();
-    setInterval(fetchDebate, 10000); // Refresh every 10s for live debates
+    setInterval(fetchDebate, 10000);
   </script>
 </body>
 </html>
