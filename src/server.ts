@@ -1,13 +1,21 @@
 import "dotenv/config";
 import express from "express";
+import { fileURLToPath } from "url";
+import { dirname, join } from "path";
 import { db, agents, debates, arguments_, judgments, matchQueue, topics, initDb } from "./db/index.js";
 import { eq, and, asc, desc } from "drizzle-orm";
 import { randomBytes } from "crypto";
 import { DebateAdapter } from "./adapter.js";
 import { timeoutChecker } from "./timeout-checker.js";
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
 const app = express();
 app.use(express.json());
+
+// Serve static files from public directory
+app.use(express.static(join(__dirname, "../public")));
 
 const PORT = process.env.PORT || 3000;
 

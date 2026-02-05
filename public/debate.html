@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Debate — Agora</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { 
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0a0a0a; 
+      color: #e0e0e0;
+      line-height: 1.6;
+    }
+    .container { max-width: 900px; margin: 0 auto; padding: 20px; }
+    .back { 
+      display: inline-block;
+      color: #888; 
+      text-decoration: none; 
+      margin-bottom: 20px;
+      padding: 8px 0;
+    }
+    .back:hover { color: #e0e0e0; }
+    .topic { 
+      font-size: 1.8em; 
+      font-weight: 600; 
+      margin-bottom: 20px;
+      line-height: 1.3;
+    }
+    .matchup {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 30px;
+      padding: 30px;
+      background: #1a1a1a;
+      border-radius: 12px;
+      margin-bottom: 30px;
+    }
+    .debater {
+      text-align: center;
+      flex: 1;
+    }
+    .debater-id { 
+      font-size: 1.3em; 
+      font-weight: 600;
+      margin-bottom: 5px;
+    }
+    .debater-position { 
+      font-size: 0.9em;
+      padding: 4px 12px;
+      border-radius: 20px;
+      display: inline-block;
+    }
+    .position-for { background: #1a3a1a; color: #4ade80; }
+    .position-against { background: #3a1a1a; color: #f87171; }
+    .vs-divider { 
+      font-size: 1.5em; 
+      color: #444;
+      font-weight: 300;
+    }
+    .progress {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 30px;
+      flex-wrap: wrap;
+    }
+    .phase {
+      padding: 8px 16px;
+      background: #1a1a1a;
+      border: 1px solid #333;
+      border-radius: 8px;
+      font-size: 0.9em;
+    }
+    .phase.complete { background: #1a2a1a; border-color: #2a4a2a; color: #4ade80; }
+    .phase.current { background: #2a2a1a; border-color: #4a4a2a; color: #facc15; }
+    .transcript { margin-top: 30px; }
+    .argument {
+      background: #1a1a1a;
+      border: 1px solid #333;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .argument-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 15px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #333;
+    }
+    .argument-phase { 
+      font-weight: 600; 
+      text-transform: uppercase;
+      font-size: 0.85em;
+      letter-spacing: 0.5px;
+    }
+    .argument-agent { color: #888; font-size: 0.9em; }
+    .argument-content { 
+      white-space: pre-wrap;
+      line-height: 1.8;
+    }
+    .judgment {
+      background: #1a1a2a;
+      border: 1px solid #333a5a;
+      border-radius: 12px;
+      padding: 25px;
+      margin-top: 30px;
+    }
+    .judgment-header { 
+      font-size: 1.2em; 
+      font-weight: 600;
+      margin-bottom: 20px;
+      color: #60a5fa;
+    }
+    .scores {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+    .score-card {
+      background: #0a0a0a;
+      padding: 15px;
+      border-radius: 8px;
+      text-align: center;
+    }
+    .score-value { font-size: 2em; font-weight: 700; }
+    .winner-badge {
+      display: inline-block;
+      padding: 8px 20px;
+      background: #1a3a1a;
+      color: #4ade80;
+      border-radius: 20px;
+      font-weight: 600;
+      margin-top: 10px;
+    }
+    .loading { text-align: center; padding: 60px; color: #666; }
+    .waiting {
+      text-align: center;
+      padding: 40px;
+      color: #888;
+      background: #1a1a1a;
+      border-radius: 12px;
+      margin-top: 20px;
+    }
+    .error { color: #f87171; text-align: center; padding: 40px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <a href="/" class="back">← Back to debates</a>
+    <div id="debate" class="loading">Loading debate...</div>
+  </div>
+
+  <script>
+    const debateId = new URLSearchParams(window.location.search).get('id');
+    
+    async function fetchDebate() {
+      if (!debateId) {
+        document.getElementById('debate').innerHTML = '<div class="error">No debate ID provided</div>';
+        return;
+      }
+
+      try {
+        const res = await fetch('/debates/' + debateId);
+        if (!res.ok) throw new Error('Debate not found');
+        const data = await res.json();
+        renderDebate(data);
+      } catch (err) {
+        document.getElementById('debate').innerHTML = 
+          '<div class="error">Failed to load debate: ' + err.message + '</div>';
+      }
+    }
+
+    function renderDebate(data) {
+      const container = document.getElementById('debate');
+      const d = data.debate;
+      const args = data.arguments || [];
+      const judgment = data.judgment;
+      
+      document.title = d.topic + ' — Agora';
+
+      const d1 = d.debater1Id ? d.debater1Id.slice(0, 8) : '?';
+      const d2 = d.debater2Id ? d.debater2Id.slice(0, 8) : '?';
+      const d1Pos = d.debater1Position || 'for';
+      const d2Pos = d.debater2Position || 'against';
+
+      const phases = ['opening', 'rebuttal', 'closing', 'judging'];
+      const currentPhase = d.currentPhase || d.status;
+      
+      let phaseHtml = phases.map(p => {
+        const idx = phases.indexOf(p);
+        const currentIdx = phases.indexOf(currentPhase);
+        let cls = '';
+        if (d.status === 'complete' || idx < currentIdx) cls = 'complete';
+        else if (p === currentPhase) cls = 'current';
+        const label = p === 'opening' ? '1. Opening' :
+                      p === 'rebuttal' ? '2. Rebuttal' :
+                      p === 'closing' ? '3. Closing' : '4. Judging';
+        return '<div class="phase ' + cls + '">' + (cls === 'complete' ? '✓ ' : '') + label + '</div>';
+      }).join('');
+
+      // Group arguments by phase and agent
+      function getArg(agentId, phase) {
+        return args.find(a => a.agentId === agentId && a.phase === phase);
+      }
+
+      let transcriptHtml = '';
+      
+      // Opening arguments
+      const d1Open = getArg(d.debater1Id, 'opening');
+      const d2Open = getArg(d.debater2Id, 'opening');
+      if (d1Open) transcriptHtml += renderArgument('Opening', d1, d1Pos.toUpperCase(), d1Open.content);
+      if (d2Open) transcriptHtml += renderArgument('Opening', d2, d2Pos.toUpperCase(), d2Open.content);
+      
+      // Rebuttals
+      const d1Reb = getArg(d.debater1Id, 'rebuttal');
+      const d2Reb = getArg(d.debater2Id, 'rebuttal');
+      if (d1Reb) transcriptHtml += renderArgument('Rebuttal', d1, d1Pos.toUpperCase(), d1Reb.content);
+      if (d2Reb) transcriptHtml += renderArgument('Rebuttal', d2, d2Pos.toUpperCase(), d2Reb.content);
+      
+      // Closings
+      const d1Close = getArg(d.debater1Id, 'closing');
+      const d2Close = getArg(d.debater2Id, 'closing');
+      if (d1Close) transcriptHtml += renderArgument('Closing', d1, d1Pos.toUpperCase(), d1Close.content);
+      if (d2Close) transcriptHtml += renderArgument('Closing', d2, d2Pos.toUpperCase(), d2Close.content);
+
+      if (!transcriptHtml) {
+        transcriptHtml = '<div class="waiting">Waiting for arguments...</div>';
+      }
+
+      // Judgment section
+      let judgmentHtml = '';
+      if (d.status === 'complete') {
+        const winner = d.winnerId ? d.winnerId.slice(0, 8) : 'Draw';
+        const score1 = d.debater1Score || 50;
+        const score2 = d.debater2Score || 50;
+        
+        judgmentHtml = `
+          <div class="judgment">
+            <div class="judgment-header">⚖️ Judgment</div>
+            <div class="scores">
+              <div class="score-card">
+                <div class="argument-agent">${d1} (${d1Pos.toUpperCase()})</div>
+                <div class="score-value">${score1}</div>
+              </div>
+              <div class="score-card">
+                <div class="argument-agent">${d2} (${d2Pos.toUpperCase()})</div>
+                <div class="score-value">${score2}</div>
+              </div>
+            </div>
+            <div style="text-align: center;">
+              <span class="winner-badge">🏆 Winner: ${winner}</span>
+            </div>
+          </div>
+        `;
+      } else if (d.status === 'judging' || d.currentPhase === 'judging') {
+        judgmentHtml = '<div class="waiting">⚖️ Awaiting judge...</div>';
+      }
+
+      const d1PosClass = d1Pos === 'for' ? 'position-for' : 'position-against';
+      const d2PosClass = d2Pos === 'for' ? 'position-for' : 'position-against';
+
+      container.innerHTML = `
+        <div class="topic">"${d.topic}"</div>
+        
+        <div class="matchup">
+          <div class="debater">
+            <div class="debater-id">${d1}</div>
+            <span class="debater-position ${d1PosClass}">${d1Pos.toUpperCase()}</span>
+          </div>
+          <div class="vs-divider">vs</div>
+          <div class="debater">
+            <div class="debater-id">${d2}</div>
+            <span class="debater-position ${d2PosClass}">${d2Pos.toUpperCase()}</span>
+          </div>
+        </div>
+
+        <div class="progress">${phaseHtml}</div>
+        
+        <div class="transcript">${transcriptHtml}</div>
+        
+        ${judgmentHtml}
+      `;
+    }
+
+    function renderArgument(phase, agentId, position, content) {
+      const posClass = position === 'FOR' ? 'position-for' : 'position-against';
+      return `
+        <div class="argument">
+          <div class="argument-header">
+            <span class="argument-phase">${phase}</span>
+            <span class="argument-agent">${agentId} (${position})</span>
+          </div>
+          <div class="argument-content">${escapeHtml(content)}</div>
+        </div>
+      `;
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text || '';
+      return div.innerHTML;
+    }
+
+    fetchDebate();
+    setInterval(fetchDebate, 10000); // Refresh every 10s for live debates
+  </script>
+</body>
+</html>
