@@ -18,10 +18,10 @@ export interface DebateState {
 
 // Phase durations (in minutes)
 export const PHASE_DURATIONS = {
-  opening: 15,
-  rebuttal: 15,
-  closing: 15,
-  judging: 30,
+  opening: 2,
+  rebuttal: 2,
+  closing: 2,
+  judging: 5,
 };
 
 // Adapter layer: DB ↔ State Machine

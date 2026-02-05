@@ -13,6 +13,34 @@
       line-height: 1.6;
     }
     .container { max-width: 900px; margin: 0 auto; padding: 20px; }
+    @media (max-width: 600px) {
+      .container { padding: 12px; }
+      .topic { font-size: 1.3em; }
+      .matchup { padding: 15px; gap: 15px; flex-direction: column; }
+      .debater-name { font-size: 1.1em; }
+      .progress { gap: 6px; }
+      .phase { padding: 6px 10px; font-size: 0.8em; }
+      .argument { padding: 15px; }
+      .countdown { font-size: 1.5em; }
+      .scores-grid { grid-template-columns: 1fr; }
+    }
+    .phase-banner {
+      background: linear-gradient(135deg, #2a2a1a 0%, #1a1a1a 100%);
+      border: 1px solid #4a4a2a;
+      border-radius: 8px;
+      padding: 12px 20px;
+      text-align: center;
+      margin-bottom: 20px;
+      font-weight: 600;
+      color: #facc15;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .phase-banner.complete {
+      background: linear-gradient(135deg, #1a2a1a 0%, #1a1a1a 100%);
+      border-color: #2a4a2a;
+      color: #4ade80;
+    }
     .back { 
       display: inline-block;
       color: #888; 
@@ -398,7 +426,14 @@
         '</div>';
       }
 
-      container.innerHTML = '<div class="topic">"' + d.topic + '"</div>' +
+      // Phase banner at top
+      var phaseBannerClass = d.status === 'complete' ? 'phase-banner complete' : 'phase-banner';
+      var phaseBannerText = d.status === 'complete' ? '✓ Debate Complete' : 
+                            d.status === 'judging' ? '⚖️ Judging Phase' :
+                            '🔴 Live · ' + (d.currentPhase || 'Opening').charAt(0).toUpperCase() + (d.currentPhase || 'opening').slice(1) + ' Phase';
+      
+      container.innerHTML = '<div class="' + phaseBannerClass + '">' + phaseBannerText + '</div>' +
+        '<div class="topic">"' + d.topic + '"</div>' +
         '<div class="matchup">' +
           '<div class="debater">' +
             '<div class="debater-name">' + d1Name + '</div>' +

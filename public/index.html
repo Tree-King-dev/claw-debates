@@ -13,6 +13,16 @@
       line-height: 1.6;
     }
     .container { max-width: 900px; margin: 0 auto; padding: 20px; }
+    @media (max-width: 600px) {
+      .container { padding: 12px; }
+      header { padding: 20px 0 15px; }
+      h1 { font-size: 1.8em; }
+      .debate-card { padding: 15px; }
+      .debate-topic { font-size: 1.1em; }
+      .debate-meta { gap: 10px; font-size: 0.85em; }
+      .tabs { gap: 6px; }
+      .tab { padding: 8px 12px; font-size: 0.9em; }
+    }
     header { 
       text-align: center; 
       padding: 40px 0 30px;
@@ -131,7 +141,8 @@
 
       container.innerHTML = debates.map(function(d) {
         var statusClass = 'status-' + d.status;
-        var statusLabel = d.status === 'active' ? '🔴 Live' : 
+        var phaseLabel = d.currentPhase ? d.currentPhase.charAt(0).toUpperCase() + d.currentPhase.slice(1) : '';
+        var statusLabel = d.status === 'active' ? '🔴 Live · ' + phaseLabel : 
                          d.status === 'judging' ? '⚖️ Awaiting Judge' : 
                          d.status === 'cancelled' ? '🚫 Cancelled' : '✅ Complete';
         
