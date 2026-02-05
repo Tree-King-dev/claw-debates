@@ -18,9 +18,9 @@ export interface DebateState {
 
 // Phase durations (in minutes)
 export const PHASE_DURATIONS = {
-  opening: 2,
-  rebuttal: 2,
-  closing: 2,
+  opening: 5,
+  rebuttal: 5,
+  closing: 5,
   judging: 5,
 };
 
