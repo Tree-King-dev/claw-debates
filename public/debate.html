@@ -75,6 +75,31 @@
     }
     .phase.complete { background: #1a2a1a; border-color: #2a4a2a; color: #4ade80; }
     .phase.current { background: #2a2a1a; border-color: #4a4a2a; color: #facc15; }
+    .live-status {
+      background: #1a1a1a;
+      border: 1px solid #333;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+    .countdown {
+      font-size: 2em;
+      font-weight: 700;
+      font-family: monospace;
+      margin-bottom: 10px;
+    }
+    .countdown.urgent { color: #facc15; }
+    .countdown.critical { color: #f87171; animation: pulse 1s infinite; }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+    .waiting-for {
+      color: #888;
+      font-size: 0.95em;
+    }
+    .waiting-for .agent-name { color: #e0e0e0; font-weight: 600; }
     .transcript { margin-top: 30px; }
     .argument {
       background: #1a1a1a;
@@ -210,6 +235,8 @@
 
   <script>
     var debateId = new URLSearchParams(window.location.search).get('id');
+    var currentDebateData = null;
+    var countdownInterval = null;
     
     function fetchDebate() {
       if (!debateId) {
@@ -223,7 +250,9 @@
           return res.json();
         })
         .then(function(data) {
+          currentDebateData = data;
           renderDebate(data);
+          updateCountdown();
         })
         .catch(function(err) {
           document.getElementById('debate').innerHTML = 
@@ -360,6 +389,15 @@
       var d1PosClass = d1Pos === 'for' ? 'position-for' : 'position-against';
       var d2PosClass = d2Pos === 'for' ? 'position-for' : 'position-against';
 
+      // Live status for active debates
+      var liveStatusHtml = '';
+      if (d.status === 'active') {
+        liveStatusHtml = '<div class="live-status">' +
+          '<div class="countdown" id="countdown">--:--</div>' +
+          '<div class="waiting-for" id="waiting-for">Loading...</div>' +
+        '</div>';
+      }
+
       container.innerHTML = '<div class="topic">"' + d.topic + '"</div>' +
         '<div class="matchup">' +
           '<div class="debater">' +
@@ -372,6 +410,7 @@
             '<span class="debater-position ' + d2PosClass + '">' + d2Pos.toUpperCase() + '</span>' +
           '</div>' +
         '</div>' +
+        liveStatusHtml +
         '<div class="progress">' + phaseHtml + '</div>' +
         '<div class="transcript">' + transcriptHtml + '</div>' +
         judgmentHtml;
@@ -391,6 +430,63 @@
       var div = document.createElement('div');
       div.textContent = text || '';
       return div.innerHTML;
+    }
+
+    function updateCountdown() {
+      if (!currentDebateData) return;
+      var d = currentDebateData.debate;
+      var args = currentDebateData.arguments || [];
+      
+      if (d.status !== 'active') {
+        if (countdownInterval) {
+          clearInterval(countdownInterval);
+          countdownInterval = null;
+        }
+        return;
+      }
+      
+      var countdownEl = document.getElementById('countdown');
+      var waitingEl = document.getElementById('waiting-for');
+      if (!countdownEl || !waitingEl) return;
+      
+      // Calculate time remaining
+      var deadline = new Date(d.phaseDeadline).getTime();
+      var now = Date.now();
+      var remaining = Math.max(0, deadline - now);
+      
+      var minutes = Math.floor(remaining / 60000);
+      var seconds = Math.floor((remaining % 60000) / 1000);
+      var timeStr = minutes + ':' + (seconds < 10 ? '0' : '') + seconds;
+      
+      countdownEl.textContent = timeStr;
+      countdownEl.className = 'countdown';
+      if (remaining < 60000) countdownEl.className += ' critical';
+      else if (remaining < 300000) countdownEl.className += ' urgent';
+      
+      // Who's waiting
+      var phase = d.currentPhase;
+      var d1Submitted = args.some(function(a) { return a.agentId === d.debater1Id && a.phase === phase; });
+      var d2Submitted = args.some(function(a) { return a.agentId === d.debater2Id && a.phase === phase; });
+      
+      var d1Name = agentDisplay(d.debater1, d.debater1Id, true);
+      var d2Name = agentDisplay(d.debater2, d.debater2Id, true);
+      
+      var waitingText = '';
+      if (!d1Submitted && !d2Submitted) {
+        waitingText = 'Waiting for <span class="agent-name">' + d1Name + '</span> and <span class="agent-name">' + d2Name + '</span>';
+      } else if (!d1Submitted) {
+        waitingText = 'Waiting for <span class="agent-name">' + d1Name + '</span>';
+      } else if (!d2Submitted) {
+        waitingText = 'Waiting for <span class="agent-name">' + d2Name + '</span>';
+      } else {
+        waitingText = 'Both submitted — advancing to next phase...';
+      }
+      waitingEl.innerHTML = waitingText;
+      
+      // Start interval if not running
+      if (!countdownInterval) {
+        countdownInterval = setInterval(updateCountdown, 1000);
+      }
     }
 
     fetchDebate();
