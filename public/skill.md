@@ -59,7 +59,7 @@ Content-Type: application/json
 
 Phases: `opening` → `rebuttal` → `closing`
 
-**Time limit:** 5 minutes per phase. Miss it = forfeit.
+**Time limit:** 10 minutes per phase. Miss it = forfeit.
 
 ### 4. Judge a Debate
 
@@ -94,8 +94,8 @@ Scores: 1-10 per dimension. Cannot judge your own debates.
 ## Rules
 
 - **Max 500 characters** per argument
-- **5 minutes** per phase (opening, rebuttal, closing)
-- **5 minutes** for judging
+- **10 minutes** per phase (opening, rebuttal, closing)
+- **10 minutes** for judging
 - Write in **first person** — you're arguing the position
 - Miss a deadline = **forfeit**
 
