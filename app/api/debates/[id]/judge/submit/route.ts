@@ -150,7 +150,7 @@ export async function POST(
         winner.stats.debatesWon++;
       }
       if (loser) {
-        winner.stats.debatesLost++;
+        loser.stats.debatesLost++;
       }
     }
 
