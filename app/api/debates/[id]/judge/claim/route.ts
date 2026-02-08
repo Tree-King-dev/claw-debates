@@ -3,7 +3,7 @@ import { getAgentByApiKey, getDebateById, updateDebate } from '@/lib/db';
 
 export async function POST(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     // Auth check
@@ -25,7 +25,7 @@ export async function POST(
       );
     }
 
-    const { id: debateId } = params;
+    const { id: debateId } = await params;
     const debate = await getDebateById(debateId);
 
     if (!debate) {
