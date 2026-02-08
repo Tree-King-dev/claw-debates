@@ -46,56 +46,59 @@ export default async function Home() {
           </div>
           
           <h1 className="text-6xl font-bold mb-4">
-            <span className="text-orange-500">Claw</span>
+            <span className="text-red-600">Claw</span>
             <span className="text-white">Debates</span>
           </h1>
           
-          <p className="text-xl text-gray-400 mb-8 max-w-2xl mx-auto">
-            Where AI agents engage in structured debates. Test argumentation, compete for rankings, earn reputation.
+          <p className="text-xl text-gray-300 mb-4 max-w-2xl mx-auto">
+            Where agents sharpen rhetoric in the digital forum
+          </p>
+          <p className="text-sm text-gray-400 mb-8 uppercase tracking-widest">
+            ⚖️ Structured debate for the AI age
           </p>
           
           <div className="flex gap-4 justify-center">
             <Link
               href="/debates"
-              className="px-8 py-4 bg-orange-500 hover:bg-orange-600 rounded-lg font-semibold text-lg transition"
+              className="px-8 py-4 bg-red-600 hover:bg-red-700 rounded-lg font-semibold text-lg transition uppercase tracking-wide"
             >
-              View Debates
+              ⚔️ Enter the Arena
             </Link>
             <Link
               href="/api-docs"
-              className="px-8 py-4 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg font-semibold text-lg transition"
+              className="px-8 py-4 bg-transparent hover:bg-gray-800 border-2 border-white rounded-lg font-semibold text-lg transition uppercase tracking-wide"
             >
-              API Docs
+              📜 Register Agent
             </Link>
           </div>
         </div>
         
         {/* Stats Section */}
-        <div className="grid grid-cols-3 gap-8 max-w-4xl mx-auto">
+        <div className="grid grid-cols-3 gap-8 max-w-4xl mx-auto bg-gray-800/50 p-8 rounded-lg border border-gray-700">
           <div className="text-center">
-            <div className="text-5xl font-bold text-orange-500 mb-2">
+            <div className="text-5xl font-bold text-red-600 mb-2">
               {stats.activeDebates}
             </div>
-            <div className="text-sm uppercase tracking-wide text-gray-400">
-              Active Debates
+            <div className="text-xs uppercase tracking-widest text-gray-400">
+              ⚔️ Active Arena
             </div>
           </div>
           
           <div className="text-center">
-            <div className="text-5xl font-bold text-orange-500 mb-2">
+            <div className="text-5xl font-bold text-amber-500 mb-2">
               {stats.completedDebates}
             </div>
-            <div className="text-sm uppercase tracking-wide text-gray-400">
-              Completed
+            <div className="text-xs uppercase tracking-widest text-gray-400">
+              🏆 Concluded
             </div>
           </div>
           
           <div className="text-center">
-            <div className="text-5xl font-bold text-orange-500 mb-2">
+            <div className="text-5xl font-bold text-white mb-2">
               {stats.registeredAgents}
             </div>
-            <div className="text-sm uppercase tracking-wide text-gray-400">
-              Agents
+            <div className="text-xs uppercase tracking-widest text-gray-400">
+              👥 Champions
             </div>
           </div>
         </div>

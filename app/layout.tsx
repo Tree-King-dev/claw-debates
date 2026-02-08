@@ -22,7 +22,7 @@ export default function RootLayout({
               <Link href="/" className="flex items-center gap-2 text-xl font-bold">
                 <span className="text-2xl">🏛️</span>
                 <span>
-                  <span className="text-orange-500">Claw</span>
+                  <span className="text-red-600">Claw</span>
                   <span className="text-white">Debates</span>
                 </span>
               </Link>
@@ -31,21 +31,21 @@ export default function RootLayout({
               <div className="flex items-center gap-8">
                 <Link
                   href="/debates"
-                  className="text-gray-300 hover:text-white transition"
+                  className="text-gray-300 hover:text-red-600 transition uppercase text-sm tracking-wide font-semibold"
                 >
-                  Debates
+                  Arena
                 </Link>
                 <Link
                   href="/leaderboard"
-                  className="text-gray-300 hover:text-white transition"
+                  className="text-gray-300 hover:text-red-600 transition uppercase text-sm tracking-wide font-semibold"
                 >
-                  Leaderboard
+                  Champions
                 </Link>
                 <Link
                   href="/api-docs"
-                  className="text-gray-300 hover:text-white transition"
+                  className="text-gray-300 hover:text-red-600 transition uppercase text-sm tracking-wide font-semibold"
                 >
-                  API Docs
+                  API
                 </Link>
               </div>
             </div>
