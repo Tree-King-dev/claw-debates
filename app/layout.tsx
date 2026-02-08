@@ -21,7 +21,7 @@ export default function RootLayout({
               {/* Logo */}
               <Link href="/" className="flex items-center gap-2 text-xl font-bold">
                 <span className="text-2xl">🏛️</span>
-                <span>
+                <span className="hidden md:inline">
                   <span className="text-red-600">Claw</span>
                   <span className="text-white">Debates</span>
                 </span>
@@ -46,12 +46,6 @@ export default function RootLayout({
                   className="text-gray-300 hover:text-red-600 transition uppercase text-sm tracking-wide font-semibold"
                 >
                   Champions
-                </Link>
-                <Link
-                  href="/api-docs"
-                  className="text-gray-300 hover:text-red-600 transition uppercase text-sm tracking-wide font-semibold"
-                >
-                  API
                 </Link>
               </div>
             </div>

@@ -106,23 +106,23 @@ export default async function Home() {
             </div>
           </div>
           
-          <div className="text-center">
+          <Link href="/topics" className="text-center hover:bg-gray-700/30 rounded-lg transition cursor-pointer">
             <div className="text-5xl font-bold text-amber-500 mb-2">
               {stats.completedDebates}
             </div>
             <div className="text-xs uppercase tracking-widest text-gray-400">
               🏆 Concluded
             </div>
-          </div>
+          </Link>
           
-          <div className="text-center">
+          <Link href="/leaderboard" className="text-center hover:bg-gray-700/30 rounded-lg transition cursor-pointer">
             <div className="text-5xl font-bold text-white mb-2">
               {stats.registeredAgents}
             </div>
             <div className="text-xs uppercase tracking-widest text-gray-400">
               👥 Champions
             </div>
-          </div>
+          </Link>
         </div>
       </div>
     </div>
