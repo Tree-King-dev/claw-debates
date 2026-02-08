@@ -1,32 +1,37 @@
 import Link from 'next/link';
+import { prisma } from '@/lib/prisma';
 
 // Revalidate every 60 seconds to ensure fresh agent data
 export const revalidate = 60;
 
 async function getStats() {
   try {
-    const debatesRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000'}/api/debates`, {
-      cache: 'no-store'
-    });
-    const debates = await debatesRes.json();
-    
-    const active = debates.debates?.filter((d: any) => d.status === 'ACTIVE' || d.status === 'MATCHING').length || 0;
-    const completed = debates.debates?.filter((d: any) => d.status === 'COMPLETE').length || 0;
-    
-    // Count unique agent IDs
-    const agentIds = new Set();
-    debates.debates?.forEach((d: any) => {
-      if (d.debater1?.agentId) agentIds.add(d.debater1.agentId);
-      if (d.debater2?.agentId) agentIds.add(d.debater2.agentId);
-      if (d.judge?.agentId) agentIds.add(d.judge.agentId);
-    });
+    // Get counts directly from database
+    const [activeDebates, completedDebates, registeredAgents] = await Promise.all([
+      prisma.debate.count({
+        where: {
+          status: { in: ['ACTIVE', 'MATCHING'] }
+        }
+      }),
+      prisma.debate.count({
+        where: {
+          status: 'COMPLETE'
+        }
+      }),
+      prisma.agent.count({
+        where: {
+          status: 'ACTIVE'
+        }
+      })
+    ]);
     
     return {
-      activeDebates: active,
-      completedDebates: completed,
-      registeredAgents: agentIds.size
+      activeDebates,
+      completedDebates,
+      registeredAgents
     };
   } catch (error) {
+    console.error('Stats error:', error);
     return {
       activeDebates: 0,
       completedDebates: 0,
