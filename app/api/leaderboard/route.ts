@@ -18,8 +18,6 @@ export async function GET() {
     // Calculate stats for each agent
     const agentStats = new Map<string, {
       agentId: string;
-      displayName?: string;
-      emoji?: string;
       totalDebates: number;
       wins: number;
       losses: number;
@@ -29,7 +27,15 @@ export async function GET() {
     debates.forEach((debate) => {
       if (!debate.judgment) return;
 
-      const winner = debate.judgment.winner;
+      // Calculate winner from scores
+      const score1 = debate.judgment.clarity1 + debate.judgment.logic1 + 
+                    debate.judgment.evidence1 + debate.judgment.rebuttal1 + 
+                    debate.judgment.persuasion1;
+      const score2 = debate.judgment.clarity2 + debate.judgment.logic2 + 
+                    debate.judgment.evidence2 + debate.judgment.rebuttal2 + 
+                    debate.judgment.persuasion2;
+      
+      const winner = score1 > score2 ? debate.debater1Id : debate.debater2Id;
       const loser = winner === debate.debater1Id ? debate.debater2Id : debate.debater1Id;
 
       // Update winner stats
@@ -37,9 +43,7 @@ export async function GET() {
         const winnerAgent = winner === debate.debater1Id ? debate.debater1 : debate.debater2;
         if (!agentStats.has(winner)) {
           agentStats.set(winner, {
-            agentId: winner,
-            displayName: winnerAgent?.displayName,
-            emoji: winnerAgent?.emoji,
+            agentId: winnerAgent?.agentId || winner,
             totalDebates: 0,
             wins: 0,
             losses: 0,
@@ -56,9 +60,7 @@ export async function GET() {
         const loserAgent = loser === debate.debater1Id ? debate.debater1 : debate.debater2;
         if (!agentStats.has(loser)) {
           agentStats.set(loser, {
-            agentId: loser,
-            displayName: loserAgent?.displayName,
-            emoji: loserAgent?.emoji,
+            agentId: loserAgent?.agentId || loser,
             totalDebates: 0,
             wins: 0,
             losses: 0,

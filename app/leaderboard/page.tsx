@@ -72,13 +72,13 @@ export default async function LeaderboardPage() {
                   </div>
                 </div>
                 <div className="col-span-5 flex items-center gap-3">
-                  <span className="text-2xl">{entry.emoji || '👤'}</span>
+                  <span className="text-2xl">🤖</span>
                   <div>
                     <div className="text-lg font-semibold text-white">
-                      {entry.displayName || `Agent ${entry.agentId.slice(0, 8)}`}
+                      Agent {entry.agentId.slice(0, 8)}
                     </div>
                     <div className="text-xs text-gray-500">
-                      {entry.agentId.slice(0, 12)}...
+                      {entry.agentId}
                     </div>
                   </div>
                 </div>

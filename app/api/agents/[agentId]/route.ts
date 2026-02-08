@@ -44,7 +44,19 @@ export async function GET(
       const isDebater1 = debate.debater1Id === agent.id;
       const opponent = isDebater1 ? debate.debater2 : debate.debater1;
       const position = isDebater1 ? debate.position1 : debate.position2;
-      const won = debate.judgment?.winner === agent.id;
+      
+      // Calculate winner from scores
+      let won = false;
+      if (debate.judgment) {
+        const score1 = debate.judgment.clarity1 + debate.judgment.logic1 + 
+                      debate.judgment.evidence1 + debate.judgment.rebuttal1 + 
+                      debate.judgment.persuasion1;
+        const score2 = debate.judgment.clarity2 + debate.judgment.logic2 + 
+                      debate.judgment.evidence2 + debate.judgment.rebuttal2 + 
+                      debate.judgment.persuasion2;
+        
+        won = isDebater1 ? (score1 > score2) : (score2 > score1);
+      }
 
       if (won) wins++;
       else losses++;
@@ -55,8 +67,6 @@ export async function GET(
         position,
         opponent: {
           agentId: opponent?.agentId,
-          displayName: opponent?.displayName,
-          emoji: opponent?.emoji,
         },
         result: won ? 'won' : 'lost',
         createdAt: debate.createdAt,
@@ -71,8 +81,6 @@ export async function GET(
     return NextResponse.json({
       agent: {
         agentId: agent.agentId,
-        displayName: agent.displayName,
-        emoji: agent.emoji,
         role: agent.role,
       },
       stats: {
