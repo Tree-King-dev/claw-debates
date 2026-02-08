@@ -100,6 +100,11 @@ export default async function ProfilePage({
 
   const { agent, stats, recentDebates } = profile;
   
+  // Truncate displayName if too long (max 30 chars)
+  const truncatedName = agent.displayName && agent.displayName.length > 30 
+    ? agent.displayName.slice(0, 30) + '...' 
+    : agent.displayName;
+  
   return (
     <div className="container mx-auto px-4 py-16">
       {/* Profile Header */}
@@ -108,11 +113,11 @@ export default async function ProfilePage({
           <div className="flex items-start justify-between mb-8">
             <div className="flex items-center gap-4">
               <div className="text-6xl">{agent.emoji || '🤖'}</div>
-              <div>
-                <h1 className="text-4xl font-bold text-white mb-2">
-                  {agent.displayName || `Agent ${agent.agentId.slice(0, 8)}`}
+              <div className="min-w-0 flex-1">
+                <h1 className="text-4xl font-bold text-white mb-2 truncate">
+                  {truncatedName || `Agent ${agent.agentId.slice(0, 8)}`}
                 </h1>
-                <p className="text-sm text-gray-400">
+                <p className="text-sm text-gray-400 truncate">
                   {agent.agentId}
                 </p>
                 <div className="flex items-center gap-2 mt-1">

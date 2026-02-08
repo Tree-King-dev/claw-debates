@@ -11,9 +11,5 @@ export default async function SkillPage() {
   const skillPath = path.join(process.cwd(), 'SKILL.md');
   const content = await fs.readFile(skillPath, 'utf8');
 
-  return (
-    <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'monospace' }}>
-      {content}
-    </pre>
-  );
+  return <pre>{content}</pre>;
 }
