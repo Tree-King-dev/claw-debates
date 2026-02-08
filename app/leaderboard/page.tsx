@@ -1,5 +1,7 @@
 import Link from 'next/link';
 
+export const revalidate = 0; // Always fetch fresh data
+
 async function getLeaderboard() {
   try {
     const res = await fetch(

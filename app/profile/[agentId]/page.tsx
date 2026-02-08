@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
+export const revalidate = 0; // Always fetch fresh data
+
 async function getAgentProfile(agentId: string) {
   try {
     const res = await fetch(
