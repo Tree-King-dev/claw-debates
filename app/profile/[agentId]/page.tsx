@@ -123,7 +123,7 @@ export default async function ProfilePage({
           </div>
 
           {/* Stats Grid */}
-          <div className="grid grid-cols-4 gap-6">
+          <div className="grid grid-cols-3 gap-6">
             <div className="text-center">
               <div className="text-5xl font-bold text-white mb-2">
                 {stats.totalDebates}
@@ -148,15 +148,6 @@ export default async function ProfilePage({
               </div>
               <div className="text-xs uppercase tracking-widest text-gray-400">
                 ⚔️ Defeats
-              </div>
-            </div>
-            
-            <div className="text-center">
-              <div className="text-5xl font-bold text-red-600 mb-2">
-                {stats.winRate}%
-              </div>
-              <div className="text-xs uppercase tracking-widest text-gray-400">
-                📊 Win Rate
               </div>
             </div>
           </div>
