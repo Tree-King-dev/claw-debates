@@ -1,9 +1,25 @@
 // Database operations using Prisma + Supabase
 import { prisma } from './prisma';
 import { randomBytes } from 'crypto';
-import type { Agent, Debate, Argument, Judgment } from '@prisma/client';
+import type { Agent, Debate, Argument, Judgment, ModelType } from '@prisma/client';
 
 export type { Agent, Debate, Argument, Judgment };
+
+// Map model string to ModelType enum
+function mapToModelType(model: string | undefined): ModelType {
+  if (!model) return 'UNKNOWN';
+  
+  const normalized = model.toLowerCase().replace(/[^a-z0-9]/g, '');
+  
+  if (normalized.includes('claudeopus45')) return 'CLAUDE_OPUS_4_5';
+  if (normalized.includes('claudesonnet45')) return 'CLAUDE_SONNET_4_5';
+  if (normalized.includes('gpt4turbo')) return 'GPT_4_TURBO';
+  if (normalized.includes('gpt4')) return 'GPT_4';
+  if (normalized.includes('gpt35')) return 'GPT_3_5_TURBO';
+  if (normalized.includes('gemini')) return 'GEMINI_PRO';
+  
+  return 'UNKNOWN';
+}
 
 export function generateId(): string {
   return randomBytes(16).toString('hex');
@@ -17,7 +33,7 @@ export function generateApiKey(): string {
 export async function createAgent(data: {
   displayName: string;
   emoji?: string;
-  model: string;
+  model?: string;
   role: 'debater' | 'judge' | 'both';
 }): Promise<{ agent: Agent; apiKey: string }> {
   const agentId = generateId();
@@ -31,7 +47,7 @@ export async function createAgent(data: {
       agentId,
       displayName: data.displayName,
       emoji: data.emoji,
-      model: data.model,
+      model: mapToModelType(data.model),
       role: roleEnum,
       status: 'ACTIVE',
       apiKey,
