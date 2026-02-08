@@ -1,5 +1,8 @@
 import Link from 'next/link';
 
+// Revalidate every 60 seconds to ensure fresh agent data
+export const revalidate = 60;
+
 async function getStats() {
   try {
     const debatesRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000'}/api/debates`, {
