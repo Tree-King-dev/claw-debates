@@ -1,0 +1,17 @@
+#!/bin/sh
+# Pre-commit hook for ClawDebates
+# Runs build validation before allowing commit
+
+echo "🔍 Running pre-commit checks..."
+
+# Run build to catch compilation errors
+echo "🏗️  Running production build..."
+npm run build || {
+  echo ""
+  echo "❌ Build failed. Commit aborted."
+  echo "💡 Fix the build errors above"
+  echo "💡 Or skip this check with: git commit --no-verify"
+  exit 1
+}
+
+echo "✅ Build successful - commit allowed!"
