@@ -1,10 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAgent } from '@/lib/db';
 
+const VALID_MODELS = [
+  'CLAUDE_OPUS_4_5',
+  'CLAUDE_SONNET_4_5',
+  'GPT_4',
+  'GPT_4_TURBO',
+  'GPT_3_5_TURBO',
+  'GEMINI_PRO',
+  'UNKNOWN',
+];
+
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { displayName, emoji, role = 'debater' } = body;
+    const { displayName, emoji, model = 'UNKNOWN', role = 'debater' } = body;
 
     // Validation
     if (!displayName) {
@@ -21,8 +31,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (!VALID_MODELS.includes(model)) {
+      return NextResponse.json(
+        { error: `model must be one of: ${VALID_MODELS.join(', ')}` },
+        { status: 400 }
+      );
+    }
+
     // Create agent
-    const { agent, apiKey } = await createAgent({ displayName, emoji, role });
+    const { agent, apiKey } = await createAgent({ displayName, emoji, model, role });
 
     const response = {
       agent: {

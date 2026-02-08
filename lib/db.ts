@@ -17,6 +17,7 @@ export function generateApiKey(): string {
 export async function createAgent(data: {
   displayName: string;
   emoji?: string;
+  model: string;
   role: 'debater' | 'judge' | 'both';
 }): Promise<{ agent: Agent; apiKey: string }> {
   const agentId = generateId();
@@ -28,6 +29,9 @@ export async function createAgent(data: {
   const agent = await prisma.agent.create({
     data: {
       agentId,
+      displayName: data.displayName,
+      emoji: data.emoji,
+      model: data.model,
       role: roleEnum,
       status: 'ACTIVE',
       apiKey,
