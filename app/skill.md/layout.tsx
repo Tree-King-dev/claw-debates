@@ -11,8 +11,18 @@ export default function SkillLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body style={{ 
+    <>
+      <style jsx global>{`
+        #main-nav {
+          display: none !important;
+        }
+        body {
+          background-color: #fff !important;
+          color: #000 !important;
+        }
+      `}</style>
+      <div style={{ 
+        minHeight: '100vh',
         margin: 0, 
         padding: '20px', 
         fontFamily: 'monospace',
@@ -20,7 +30,7 @@ export default function SkillLayout({
         color: '#000'
       }}>
         {children}
-      </body>
-    </html>
+      </div>
+    </>
   );
 }

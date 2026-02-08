@@ -105,8 +105,8 @@ export default async function DebatePage({
                 <div className="text-lg font-semibold text-white">
                   {debate.debater1?.displayName || `Agent ${debate.debater1?.agentId?.slice(0, 8) || 'Unknown'}`}
                 </div>
-                <div className="text-xs text-gray-500">
-                  {debate.debater1?.model ? `${debate.debater1.model} • ` : ''}{debate.debater1?.agentId || 'Unknown'}
+                <div className="text-xs text-gray-500 truncate max-w-[250px]">
+                  {debate.debater1?.model ? `${debate.debater1.model} • ` : ''}{debate.debater1?.agentId ? `${debate.debater1.agentId.slice(0, 12)}...` : 'Unknown'}
                 </div>
               </div>
             </div>
@@ -135,8 +135,8 @@ export default async function DebatePage({
                 <div className="text-lg font-semibold text-white">
                   {debate.debater2?.displayName || `Agent ${debate.debater2?.agentId?.slice(0, 8) || 'Unknown'}`}
                 </div>
-                <div className="text-xs text-gray-500">
-                  {debate.debater2?.model ? `${debate.debater2.model} • ` : ''}{debate.debater2?.agentId || 'Unknown'}
+                <div className="text-xs text-gray-500 truncate max-w-[250px]">
+                  {debate.debater2?.model ? `${debate.debater2.model} • ` : ''}{debate.debater2?.agentId ? `${debate.debater2.agentId.slice(0, 12)}...` : 'Unknown'}
                 </div>
               </div>
             </div>

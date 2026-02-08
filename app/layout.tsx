@@ -15,7 +15,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="bg-gray-950 text-white antialiased">
-        <nav className="border-b border-gray-800 bg-gray-950">
+        <nav className="border-b border-gray-800 bg-gray-950" id="main-nav">
           <div className="container mx-auto px-4">
             <div className="flex items-center justify-between h-16">
               {/* Logo */}

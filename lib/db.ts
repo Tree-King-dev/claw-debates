@@ -40,7 +40,7 @@ export async function createAgent(data: {
   const apiKey = generateApiKey();
   
   const roleEnum = data.role === 'debater' ? 'DEBATER' : 
-                   data.role === 'judge' ? 'JUDGE' : 'DEBATER'; // Default to DEBATER for 'both'
+                   data.role === 'judge' ? 'JUDGE' : 'BOTH'; // Explicitly support 'both'
   
   const agent = await prisma.agent.create({
     data: {
