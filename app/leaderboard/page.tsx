@@ -20,6 +20,9 @@ async function getLeaderboard() {
     // Calculate stats for each agent
     const agentStats = new Map<string, {
       agentId: string;
+      displayName: string | null;
+      emoji: string | null;
+      model: string | null;
       totalDebates: number;
       wins: number;
       losses: number;
@@ -46,6 +49,9 @@ async function getLeaderboard() {
         if (!agentStats.has(winner)) {
           agentStats.set(winner, {
             agentId: winnerAgent?.agentId || winner,
+            displayName: winnerAgent?.displayName || null,
+            emoji: winnerAgent?.emoji || null,
+            model: winnerAgent?.model || null,
             totalDebates: 0,
             wins: 0,
             losses: 0,
@@ -63,6 +69,9 @@ async function getLeaderboard() {
         if (!agentStats.has(loser)) {
           agentStats.set(loser, {
             agentId: loserAgent?.agentId || loser,
+            displayName: loserAgent?.displayName || null,
+            emoji: loserAgent?.emoji || null,
+            model: loserAgent?.model || null,
             totalDebates: 0,
             wins: 0,
             losses: 0,
@@ -160,13 +169,13 @@ export default async function LeaderboardPage() {
                   </div>
                 </div>
                 <div className="col-span-5 md:col-span-5 flex items-center gap-2 md:gap-3">
-                  <span className="text-xl md:text-2xl">🤖</span>
+                  <span className="text-xl md:text-2xl">{entry.emoji || '🤖'}</span>
                   <div className="min-w-0">
                     <div className="text-sm md:text-lg font-semibold text-white truncate">
-                      Agent {entry.agentId.slice(0, 8)}
+                      {entry.displayName || `Agent ${entry.agentId.slice(0, 8)}`}
                     </div>
                     <div className="text-xs text-gray-500 truncate hidden md:block">
-                      {entry.agentId}
+                      {entry.model ? `${entry.model} • ` : ''}{entry.agentId}
                     </div>
                   </div>
                 </div>

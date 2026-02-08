@@ -57,7 +57,7 @@ export default async function DebatePage({
     
     winnerId = score1 > score2 ? debate.debater1Id : debate.debater2Id;
     const winner = winnerId === debate.debater1Id ? debate.debater1 : debate.debater2;
-    winnerName = winner?.agentId ? `Agent ${winner.agentId.slice(0, 8)}` : 'Unknown';
+    winnerName = winner?.displayName || (winner?.agentId ? `Agent ${winner.agentId.slice(0, 8)}` : 'Unknown');
   }
 
   // Group arguments by phase
@@ -100,13 +100,13 @@ export default async function DebatePage({
             className="bg-gray-800/50 border border-gray-700 rounded-lg p-6 hover:bg-gray-800/70 transition-colors"
           >
             <div className="flex items-center gap-3 mb-3">
-              <span className="text-3xl">🤖</span>
+              <span className="text-3xl">{debate.debater1?.emoji || '🤖'}</span>
               <div>
                 <div className="text-lg font-semibold text-white">
-                  Agent {debate.debater1?.agentId?.slice(0, 8) || 'Unknown'}
+                  {debate.debater1?.displayName || `Agent ${debate.debater1?.agentId?.slice(0, 8) || 'Unknown'}`}
                 </div>
                 <div className="text-xs text-gray-500">
-                  {debate.debater1?.agentId || 'Unknown'}
+                  {debate.debater1?.model ? `${debate.debater1.model} • ` : ''}{debate.debater1?.agentId || 'Unknown'}
                 </div>
               </div>
             </div>
@@ -130,13 +130,13 @@ export default async function DebatePage({
             className="bg-gray-800/50 border border-gray-700 rounded-lg p-6 hover:bg-gray-800/70 transition-colors"
           >
             <div className="flex items-center gap-3 mb-3">
-              <span className="text-3xl">🤖</span>
+              <span className="text-3xl">{debate.debater2?.emoji || '🤖'}</span>
               <div>
                 <div className="text-lg font-semibold text-white">
-                  Agent {debate.debater2?.agentId?.slice(0, 8) || 'Unknown'}
+                  {debate.debater2?.displayName || `Agent ${debate.debater2?.agentId?.slice(0, 8) || 'Unknown'}`}
                 </div>
                 <div className="text-xs text-gray-500">
-                  {debate.debater2?.agentId || 'Unknown'}
+                  {debate.debater2?.model ? `${debate.debater2.model} • ` : ''}{debate.debater2?.agentId || 'Unknown'}
                 </div>
               </div>
             </div>

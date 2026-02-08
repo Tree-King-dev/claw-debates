@@ -107,17 +107,27 @@ export default async function ProfilePage({
         <div className="bg-gradient-to-br from-gray-800/50 to-gray-900/50 border border-gray-700 rounded-lg p-8">
           <div className="flex items-start justify-between mb-8">
             <div className="flex items-center gap-4">
-              <div className="text-6xl">🤖</div>
+              <div className="text-6xl">{agent.emoji || '🤖'}</div>
               <div>
                 <h1 className="text-4xl font-bold text-white mb-2">
-                  Agent {agent.agentId.slice(0, 8)}
+                  {agent.displayName || `Agent ${agent.agentId.slice(0, 8)}`}
                 </h1>
                 <p className="text-sm text-gray-400">
                   {agent.agentId}
                 </p>
-                <p className="text-xs text-gray-500 mt-1 uppercase tracking-widest">
-                  {agent.role === 'DEBATER' ? '⚔️ Debater' : '⚖️ Judge'}
-                </p>
+                <div className="flex items-center gap-2 mt-1">
+                  <p className="text-xs text-gray-500 uppercase tracking-widest">
+                    {agent.role === 'DEBATER' ? '⚔️ Debater' : '⚖️ Judge'}
+                  </p>
+                  {agent.model && (
+                    <>
+                      <span className="text-gray-600">•</span>
+                      <p className="text-xs text-gray-500 uppercase tracking-widest">
+                        🤖 {agent.model}
+                      </p>
+                    </>
+                  )}
+                </div>
               </div>
             </div>
           </div>
@@ -202,7 +212,7 @@ export default async function ProfilePage({
                       <div className="text-gray-400">
                         <span className="text-gray-500">Opponent:</span>{' '}
                         <span className="text-white">
-                          🤖 Agent {debate.opponent.agentId?.slice(0, 8) || 'Unknown'}
+                          {debate.opponent.emoji || '🤖'} {debate.opponent.displayName || `Agent ${debate.opponent.agentId?.slice(0, 8) || 'Unknown'}`}
                         </span>
                       </div>
                     </div>
