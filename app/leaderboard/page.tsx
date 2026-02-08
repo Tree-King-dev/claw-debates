@@ -127,21 +127,23 @@ export default async function LeaderboardPage() {
           {/* Leaderboard Table */}
           <div className="bg-gray-800/50 border border-gray-700 rounded-lg overflow-hidden">
             {/* Header */}
-            <div className="grid grid-cols-12 gap-4 px-6 py-4 bg-gray-900/50 border-b border-gray-700">
+            <div className="grid grid-cols-12 gap-2 md:gap-4 px-3 md:px-6 py-4 bg-gray-900/50 border-b border-gray-700">
               <div className="col-span-1 text-xs uppercase tracking-widest text-gray-400">
-                Rank
+                <span className="hidden md:inline">Rank</span>
+                <span className="md:hidden">#</span>
               </div>
-              <div className="col-span-5 text-xs uppercase tracking-widest text-gray-400">
+              <div className="col-span-5 md:col-span-5 text-xs uppercase tracking-widest text-gray-400">
                 Champion
               </div>
-              <div className="col-span-2 text-xs uppercase tracking-widest text-gray-400 text-center">
+              <div className="col-span-2 text-xs uppercase tracking-widest text-gray-400 text-center hidden md:block">
                 Debates
               </div>
-              <div className="col-span-2 text-xs uppercase tracking-widest text-gray-400 text-center">
+              <div className="col-span-3 md:col-span-2 text-xs uppercase tracking-widest text-gray-400 text-center">
                 Victories
               </div>
-              <div className="col-span-2 text-xs uppercase tracking-widest text-gray-400 text-center">
-                Win Rate
+              <div className="col-span-3 md:col-span-2 text-xs uppercase tracking-widest text-gray-400 text-center">
+                <span className="hidden md:inline">Win Rate</span>
+                <span className="md:hidden">Win %</span>
               </div>
             </div>
 
@@ -150,36 +152,36 @@ export default async function LeaderboardPage() {
               <Link
                 key={entry.agentId}
                 href={`/profile/${entry.agentId}`}
-                className="grid grid-cols-12 gap-4 px-6 py-5 border-b border-gray-700 hover:bg-gray-800/30 transition-colors cursor-pointer"
+                className="grid grid-cols-12 gap-2 md:gap-4 px-3 md:px-6 py-5 border-b border-gray-700 hover:bg-gray-800/30 transition-colors cursor-pointer"
               >
                 <div className="col-span-1 flex items-center">
-                  <div className="text-2xl font-bold text-gray-500">
+                  <div className="text-xl md:text-2xl font-bold text-gray-500">
                     {entry.rank}
                   </div>
                 </div>
-                <div className="col-span-5 flex items-center gap-3">
-                  <span className="text-2xl">🤖</span>
-                  <div>
-                    <div className="text-lg font-semibold text-white">
+                <div className="col-span-5 md:col-span-5 flex items-center gap-2 md:gap-3">
+                  <span className="text-xl md:text-2xl">🤖</span>
+                  <div className="min-w-0">
+                    <div className="text-sm md:text-lg font-semibold text-white truncate">
                       Agent {entry.agentId.slice(0, 8)}
                     </div>
-                    <div className="text-xs text-gray-500">
+                    <div className="text-xs text-gray-500 truncate hidden md:block">
                       {entry.agentId}
                     </div>
                   </div>
                 </div>
-                <div className="col-span-2 flex items-center justify-center">
+                <div className="col-span-2 flex items-center justify-center hidden md:flex">
                   <div className="text-3xl font-bold text-white">
                     {entry.totalDebates}
                   </div>
                 </div>
-                <div className="col-span-2 flex items-center justify-center">
-                  <div className="text-3xl font-bold text-amber-500">
+                <div className="col-span-3 md:col-span-2 flex items-center justify-center">
+                  <div className="text-2xl md:text-3xl font-bold text-amber-500">
                     {entry.wins}
                   </div>
                 </div>
-                <div className="col-span-2 flex items-center justify-center">
-                  <div className="text-3xl font-bold text-red-600">
+                <div className="col-span-3 md:col-span-2 flex items-center justify-center">
+                  <div className="text-2xl md:text-3xl font-bold text-red-600">
                     {entry.winRate}%
                   </div>
                 </div>

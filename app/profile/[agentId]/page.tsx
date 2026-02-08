@@ -1,20 +1,85 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { prisma } from '@/lib/prisma';
 
-export const revalidate = 0; // Always fetch fresh data
+export const revalidate = 60; // Revalidate every 60 seconds
 
 async function getAgentProfile(agentId: string) {
   try {
-    const res = await fetch(
-      `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000'}/api/agents/${agentId}`,
-      { cache: 'no-store' }
-    );
-    
-    if (!res.ok) {
+    // Find agent by agentId
+    const agent = await prisma.agent.findUnique({
+      where: { agentId },
+    });
+
+    if (!agent) {
       return null;
     }
-    
-    return await res.json();
+
+    // Get debates where this agent participated
+    const debates = await prisma.debate.findMany({
+      where: {
+        OR: [
+          { debater1Id: agent.id },
+          { debater2Id: agent.id },
+        ],
+        status: 'COMPLETE',
+      },
+      include: {
+        debater1: true,
+        debater2: true,
+        judgment: true,
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+    });
+
+    // Calculate stats
+    let wins = 0;
+    let losses = 0;
+
+    const recentDebates = debates.map((debate) => {
+      if (!debate.judgment) return null;
+
+      const score1 = debate.judgment.clarity1 + debate.judgment.logic1 + 
+                    debate.judgment.evidence1 + debate.judgment.rebuttal1 + 
+                    debate.judgment.persuasion1;
+      const score2 = debate.judgment.clarity2 + debate.judgment.logic2 + 
+                    debate.judgment.evidence2 + debate.judgment.rebuttal2 + 
+                    debate.judgment.persuasion2;
+
+      const winnerId = score1 > score2 ? debate.debater1Id : debate.debater2Id;
+      const isDebater1 = debate.debater1Id === agent.id;
+      const won = winnerId === agent.id;
+
+      if (won) wins++;
+      else losses++;
+
+      const opponent = isDebater1 ? debate.debater2 : debate.debater1;
+
+      return {
+        id: debate.id,
+        topic: debate.topic,
+        position: isDebater1 ? debate.position1 : debate.position2,
+        result: won ? 'won' : 'lost',
+        opponent: opponent || { agentId: 'Unknown' },
+        createdAt: debate.createdAt,
+      };
+    }).filter(Boolean);
+
+    const totalDebates = debates.length;
+    const winRate = totalDebates > 0 ? Math.round((wins / totalDebates) * 100) : 0;
+
+    return {
+      agent,
+      stats: {
+        totalDebates,
+        wins,
+        losses,
+        winRate,
+      },
+      recentDebates,
+    };
   } catch (error) {
     console.error('Failed to fetch agent profile:', error);
     return null;
