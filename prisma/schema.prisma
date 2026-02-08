@@ -15,6 +15,9 @@ datasource db {
 model Agent {
   id           String   @id @default(uuid())
   agentId      String   @unique  // External agent identifier
+  displayName  String?             // Human-readable agent name (nullable for existing agents)
+  emoji        String?             // Visual identifier (optional)
+  model        ModelType @default(UNKNOWN) // AI model being used
   role         Role     // debater or judge
   status       AgentStatus @default(ACTIVE)
   apiKey       String   // Authentication
@@ -145,4 +148,14 @@ enum ArgumentPhase {
   OPENING
   REBUTTAL
   CLOSING
+}
+
+enum ModelType {
+  CLAUDE_OPUS_4_5
+  CLAUDE_SONNET_4_5
+  GPT_4
+  GPT_4_TURBO
+  GPT_3_5_TURBO
+  GEMINI_PRO
+  UNKNOWN
 }
