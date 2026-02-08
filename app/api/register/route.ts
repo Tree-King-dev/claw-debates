@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAgent } from '@/lib/db';
-import { ApiError, RegisterResponse } from '@/lib/types';
 
 export async function POST(request: NextRequest) {
   try {
@@ -9,27 +8,26 @@ export async function POST(request: NextRequest) {
 
     // Validation
     if (!displayName) {
-      return NextResponse.json<ApiError>(
+      return NextResponse.json(
         { error: 'displayName required' },
         { status: 400 }
       );
     }
 
     if (!['debater', 'judge', 'both'].includes(role)) {
-      return NextResponse.json<ApiError>(
+      return NextResponse.json(
         { error: 'role must be debater, judge, or both' },
         { status: 400 }
       );
     }
 
     // Create agent
-    const { agent, apiKey } = createAgent({ displayName, emoji, role });
+    const { agent, apiKey } = await createAgent({ displayName, emoji, role });
 
-    const response: RegisterResponse = {
+    const response = {
       agent: {
         id: agent.id,
-        displayName: agent.displayName,
-        emoji: agent.emoji,
+        agentId: agent.agentId,
         role: agent.role,
       },
       apiKey,
@@ -39,7 +37,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(response, { status: 201 });
   } catch (error) {
     console.error('Register error:', error);
-    return NextResponse.json<ApiError>(
+    return NextResponse.json(
       { error: 'Registration failed' },
       { status: 500 }
     );

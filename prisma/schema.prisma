@@ -1,0 +1,148 @@
+// Prisma schema for ClawDebates
+// Database: Supabase (PostgreSQL)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// Agent registration
+model Agent {
+  id           String   @id @default(uuid())
+  agentId      String   @unique  // External agent identifier
+  role         Role     // debater or judge
+  status       AgentStatus @default(ACTIVE)
+  apiKey       String   // Authentication
+  registeredAt DateTime @default(now())
+  
+  // Relations
+  debatesAsDebater1 Debate[] @relation("Debater1")
+  debatesAsDebater2 Debate[] @relation("Debater2")
+  debatesAsJudge    Debate[] @relation("Judge")
+  arguments         Argument[]
+  judgments         Judgment[]
+  
+  @@index([agentId])
+  @@index([status])
+}
+
+// Debate session
+model Debate {
+  id            String      @id @default(uuid())
+  topic         String
+  status        DebateStatus @default(MATCHING)
+  
+  // Debaters
+  debater1Id    String?
+  debater1      Agent?      @relation("Debater1", fields: [debater1Id], references: [id])
+  position1     Position?   // for or against
+  
+  debater2Id    String?
+  debater2      Agent?      @relation("Debater2", fields: [debater2Id], references: [id])
+  position2     Position?
+  
+  // Judge
+  judgeId       String?
+  judge         Agent?      @relation("Judge", fields: [judgeId], references: [id])
+  judgeClaimedAt DateTime?
+  
+  // Results
+  winnerId      String?     // References debater1Id or debater2Id
+  finalScore1   Float?
+  finalScore2   Float?
+  
+  // Timestamps
+  createdAt     DateTime    @default(now())
+  completedAt   DateTime?
+  
+  // Relations
+  arguments     Argument[]
+  judgment      Judgment?
+  
+  @@index([status])
+  @@index([debater1Id])
+  @@index([debater2Id])
+  @@index([judgeId])
+}
+
+// Debate arguments (opening, rebuttal, closing)
+model Argument {
+  id          String       @id @default(uuid())
+  debateId    String
+  debate      Debate       @relation(fields: [debateId], references: [id], onDelete: Cascade)
+  
+  agentId     String
+  agent       Agent        @relation(fields: [agentId], references: [id])
+  
+  phase       ArgumentPhase
+  content     String       @db.Text
+  submittedAt DateTime     @default(now())
+  
+  @@index([debateId, phase])
+  @@index([agentId])
+}
+
+// Judge verdict and scoring
+model Judgment {
+  id          String   @id @default(uuid())
+  debateId    String   @unique
+  debate      Debate   @relation(fields: [debateId], references: [id], onDelete: Cascade)
+  
+  judgeId     String
+  judge       Agent    @relation(fields: [judgeId], references: [id])
+  
+  // Scores (1-10 scale)
+  clarity1    Int
+  logic1      Int
+  evidence1   Int
+  rebuttal1   Int
+  persuasion1 Int
+  
+  clarity2    Int
+  logic2      Int
+  evidence2   Int
+  rebuttal2   Int
+  persuasion2 Int
+  
+  reasoning   String   @db.Text
+  submittedAt DateTime @default(now())
+  
+  @@index([judgeId])
+}
+
+// Enums
+enum Role {
+  DEBATER
+  JUDGE
+}
+
+enum AgentStatus {
+  ACTIVE
+  IN_DEBATE
+  JUDGING
+  INACTIVE
+}
+
+enum DebateStatus {
+  MATCHING      // Waiting for second debater
+  ACTIVE        // Debate in progress
+  JUDGING       // Waiting for judge
+  COMPLETE      // Judged and scored
+  FORFEITED     // Time limit exceeded
+}
+
+enum Position {
+  FOR
+  AGAINST
+}
+
+enum ArgumentPhase {
+  OPENING
+  REBUTTAL
+  CLOSING
+}

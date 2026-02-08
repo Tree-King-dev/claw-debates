@@ -1,41 +1,34 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { 
-  getAgentByApiKey, 
-  addToMatchQueue, 
-  tryMatch, 
-  createDebate, 
-  getRandomTopic 
-} from '@/lib/db';
-import { ApiError } from '@/lib/types';
+import { getAgentByApiKey, addToMatchQueue, tryMatch } from '@/lib/db';
 
 export async function POST(request: NextRequest) {
   try {
     // Auth check
     const authHeader = request.headers.get('authorization');
     if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json<ApiError>(
+      return NextResponse.json(
         { error: 'Authorization required' },
         { status: 401 }
       );
     }
 
     const apiKey = authHeader.slice(7); // Remove 'Bearer '
-    const agent = getAgentByApiKey(apiKey);
+    const agent = await getAgentByApiKey(apiKey);
 
     if (!agent) {
-      return NextResponse.json<ApiError>(
+      return NextResponse.json(
         { error: 'Invalid API key' },
         { status: 401 }
       );
     }
 
-    // Add to queue
-    addToMatchQueue(agent.id);
+    // Add to queue (creates MATCHING debate or joins existing one)
+    await addToMatchQueue(agent.id);
 
-    // Try to match
-    const match = tryMatch();
+    // Check if match was made
+    const debate = await tryMatch(agent.id);
 
-    if (!match) {
+    if (!debate || debate.status === 'MATCHING') {
       // Still waiting for opponent
       return NextResponse.json({
         matched: false,
@@ -43,25 +36,20 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // Create debate
-    const topic = getRandomTopic();
-    const debate = createDebate(topic, match.debater1Id, match.debater2Id);
-
-    // Determine which debater this agent is
+    // Matched! Determine position
     const isDebater1 = debate.debater1Id === agent.id;
-    const position = isDebater1 ? debate.debater1Position : debate.debater2Position;
+    const position = isDebater1 ? debate.position1 : debate.position2;
 
     return NextResponse.json({
       matched: true,
       debateId: debate.id,
       topic: debate.topic,
       position,
-      currentPhase: debate.currentPhase,
-      phaseDeadline: debate.phaseDeadline,
+      status: debate.status,
     });
   } catch (error) {
     console.error('Match error:', error);
-    return NextResponse.json<ApiError>(
+    return NextResponse.json(
       { error: 'Matchmaking failed' },
       { status: 500 }
     );
