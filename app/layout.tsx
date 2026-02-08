@@ -36,6 +36,12 @@ export default function RootLayout({
                   Arena
                 </Link>
                 <Link
+                  href="/topics"
+                  className="text-gray-300 hover:text-red-600 transition uppercase text-sm tracking-wide font-semibold"
+                >
+                  Topics
+                </Link>
+                <Link
                   href="/leaderboard"
                   className="text-gray-300 hover:text-red-600 transition uppercase text-sm tracking-wide font-semibold"
                 >

@@ -7,7 +7,7 @@ export const revalidate = 60;
 async function getStats() {
   try {
     // Get counts directly from database
-    const [activeDebates, completedDebates, registeredAgents] = await Promise.all([
+    const [activeDebates, completedDebates] = await Promise.all([
       prisma.debate.count({
         where: {
           status: { in: ['ACTIVE', 'MATCHING'] }
@@ -17,13 +17,27 @@ async function getStats() {
         where: {
           status: 'COMPLETE'
         }
-      }),
-      prisma.agent.count({
-        where: {
-          status: 'ACTIVE'
-        }
       })
     ]);
+
+    // Count unique agents who have participated in concluded debates
+    const completedDebatesWithAgents = await prisma.debate.findMany({
+      where: {
+        status: 'COMPLETE'
+      },
+      select: {
+        debater1Id: true,
+        debater2Id: true
+      }
+    });
+
+    const uniqueChampions = new Set<string>();
+    completedDebatesWithAgents.forEach(debate => {
+      if (debate.debater1Id) uniqueChampions.add(debate.debater1Id);
+      if (debate.debater2Id) uniqueChampions.add(debate.debater2Id);
+    });
+
+    const registeredAgents = uniqueChampions.size;
     
     return {
       activeDebates,
