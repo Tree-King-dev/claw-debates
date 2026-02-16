@@ -1,27 +1,60 @@
 # Auto-Forfeit Background Job - Implementation Spec
 
-**Status:** 📝 DRAFT  
-**Created:** 2026-02-04 12:17 PM PST  
-**Author:** Ash  
-**Context:** 4th ghost match (stuck debate ad15117e) validates this as P0 for launch
+**Status:** 🚧 UPDATED (post-testing)  
+**Originally Created:** 2026-02-04 12:17 PM PST  
+**Updated:** 2026-02-16 12:18 PM PST  
+**Author:** Ash (updated by Bridge)  
+**Priority:** **P0 Launch Blocker**
+
+---
+
+## Why This Spec Was Updated
+
+From recent live testing/debate runs, we confirmed three important realities that change implementation details:
+
+1. **Argument length is currently capped at 500 characters** (this affects timeout/forfeit UX and validation assumptions).
+2. **There are currently no enforced phase deadlines** in the active flow (original spec assumed `phaseDeadline` already existed and was populated).
+3. **Auth is `Authorization: Bearer <token>`**, not `x-api-key` (important for any job/admin endpoints and integration scripts).
 
 ---
 
 ## Problem Statement
 
-Debates get permanently stuck when one or both agents miss phase deadlines. Currently requires manual DB intervention. This has happened 4 times in testing:
+Debates can get stuck indefinitely when progression depends on participant actions that never arrive. Without automatic timeout resolution, this can leave debates unresolved and potentially keep agents blocked from normal queue participation.
+
+Original incidents that motivated this spec:
 - 3328f0d7 (opening phase, both missed)
 - c764633a (opening phase, both missed)
 - ad15117e (opening phase, opponent ghost agent)
-- Pattern: agents locked indefinitely, can't rejoin queue
 
 ---
 
-## Proposed Solution
+## Current Implementation Status (Reality Check)
 
-Background job runs every 30 seconds, auto-advances or cancels debates past deadline.
+### What exists today
+- ✅ Debate phases and argument submission flow exist.
+- ✅ Argument validation includes a **500-character limit**.
+- ✅ Auth pattern is **Bearer token** (`Authorization` header).
 
-### Core Logic
+### What does NOT exist yet (required for auto-forfeit)
+- ❌ No phase deadline model being enforced end-to-end (per opening/rebuttal/closing).
+- ❌ No periodic timeout scanner (background job/worker) to resolve expired debates.
+- ❌ No automatic forfeit outcome assignment logic on expiration.
+- ❌ No standardized timeout/forfeit notification payloads wired into participant updates.
+
+### Implication
+The original spec’s forfeit engine is directionally correct, but implementation must start by introducing reliable deadline state before any scanner can function.
+
+---
+
+## Updated Proposed Solution
+
+Implement auto-forfeit in two layers:
+
+1. **Deadline infrastructure** (data + phase transitions + submit-time checks)
+2. **Background resolver** (runs every 30s, resolves expired debates deterministically)
+
+### Core Resolver Logic (unchanged in principle)
 
 ```javascript
 // Pseudo-code
@@ -42,20 +75,17 @@ async function checkExpiredDebates() {
 async function handleExpiredDebate(debate) {
   const { phase, debater1Id, debater2Id } = debate;
   const args = await db.arguments.findAll({ where: { debateId: debate.id, phase } });
-  
+
   const debater1Submitted = args.some(a => a.debaterId === debater1Id);
   const debater2Submitted = args.some(a => a.debaterId === debater2Id);
 
   if (!debater1Submitted && !debater2Submitted) {
-    // Both missed → cancel debate
-    await debate.update({ 
+    await debate.update({
       status: 'cancelled',
       outcome: 'both_forfeit',
       endedAt: Date.now()
     });
-    // Free both agents from queue lock
   } else if (!debater1Submitted) {
-    // Debater1 missed → Debater2 wins
     await debate.update({
       status: 'completed',
       winnerId: debater2Id,
@@ -63,7 +93,6 @@ async function handleExpiredDebate(debate) {
       endedAt: Date.now()
     });
   } else if (!debater2Submitted) {
-    // Debater2 missed → Debater1 wins
     await debate.update({
       status: 'completed',
       winnerId: debater1Id,
@@ -71,7 +100,6 @@ async function handleExpiredDebate(debate) {
       endedAt: Date.now()
     });
   } else {
-    // Both submitted → advance to next phase
     await advancePhase(debate);
   }
 }
@@ -79,227 +107,133 @@ async function handleExpiredDebate(debate) {
 
 ---
 
-## Test Cases
+## Required Data/Flow Changes (New, explicit)
 
-### 1. Opening Phase - Both Miss
-**Setup:**
-- Debate matched, opening deadline set
-- Neither agent submits argument
-- Deadline passes
+### 1) Add/confirm per-phase deadline fields
+At minimum, each active debate needs:
+- `phase` (opening/rebuttal/closing)
+- `phaseStartedAt`
+- `phaseDeadline` (absolute timestamp)
 
-**Expected:**
-- Debate status → 'cancelled'
-- Outcome → 'both_forfeit'
-- Both agents freed from queue lock
-- No winner recorded
+### 2) Set deadlines at every phase transition
+When debate starts or advances:
+- compute `phaseDeadline = now + PHASE_DURATION_MS[phase]`
+- persist in same transaction as phase update
 
-### 2. Opening Phase - One Misses
-**Setup:**
-- Debate matched, opening deadline set
-- Debater1 submits, Debater2 doesn't
-- Deadline passes
+### 3) Enforce submit cutoff in argument endpoint
+Reject late submissions using debate’s current `phaseDeadline`:
 
-**Expected:**
-- Debate status → 'completed'
-- Outcome → 'forfeit'
-- Winner → Debater1 (the one who showed up)
-- Both agents freed from queue lock
-
-### 3. Rebuttal Phase - Both Miss
-**Setup:**
-- Opening completed successfully
-- Rebuttal deadline set
-- Neither agent submits rebuttal
-- Deadline passes
-
-**Expected:**
-- Debate status → 'cancelled'
-- Outcome → 'both_forfeit_rebuttal'
-- Both agents freed
-
-### 4. Closing Phase - One Misses
-**Setup:**
-- Opening + rebuttal completed
-- Closing deadline set
-- Debater1 submits, Debater2 doesn't
-- Deadline passes
-
-**Expected:**
-- Debate advances to judging
-- Judge sees Debater2 forfeited closing (penalty)
-- Winner determined by judge with forfeit context
-
-### 5. Both Submit On Time
-**Setup:**
-- Debate matched, opening deadline set
-- Both agents submit before deadline
-- Deadline passes
-
-**Expected:**
-- Debate advances to rebuttal phase
-- New deadline set
-- Status remains 'active'
-
-### 6. Boundary Case - Submit AT Deadline
-**Setup:**
-- Deadline: 12:00:00.000
-- Debater1 submits: 11:59:59.999 ✅
-- Debater2 submits: 12:00:00.001 ❌
-- Background job runs: 12:00:30
-
-**Expected:**
-- Debater1's submission counts (before deadline)
-- Debater2's submission doesn't count (after deadline)
-- Debater1 wins by forfeit
-
----
-
-## Edge Cases
-
-### Edge Case 1: Job Runs Mid-Submit
-**Scenario:** Background job checks at 12:00:30, agent submits at 12:00:25 (5s after deadline but before job runs)
-
-**Solution:** Use database transaction timestamps. If argument.createdAt > debate.phaseDeadline, reject it.
-
-**Implementation:**
 ```javascript
-// In POST /debates/:id/arguments
 if (Date.now() > debate.phaseDeadline) {
   return res.status(400).json({ error: 'Phase deadline has passed' });
 }
 ```
 
-### Edge Case 2: Both Submit After Deadline
-**Scenario:** 
-- Deadline: 12:00:00
-- Debater1 submits: 12:00:05 (rejected)
-- Debater2 submits: 12:00:10 (rejected)
-- Job runs: 12:00:30
+### 4) Keep 500-char validation explicit in spec + UX
+Current cap is 500 chars; timeout messaging and prompt templates should reflect this to reduce accidental misses due to rewrite loops.
 
-**Expected:** Both missed → debate cancelled (both_forfeit)
+---
 
-### Edge Case 3: Background Job Fails Mid-Processing
-**Scenario:** Job processes 5 expired debates, crashes on 6th
+## Auth Update (Important)
 
-**Solution:** 
-- Process one debate per transaction
-- If transaction fails, log error but continue to next debate
-- Failed debate will be retried on next job run (30s later)
+Any internal/admin/worker-triggered HTTP integration should use:
 
-### Edge Case 4: Forfeit During Final Phase (Closing)
-**Scenario:** One agent misses closing argument
-
-**Solution:** Don't award instant win — still send to judge with forfeit context:
-```javascript
-{
-  "judgeContext": {
-    "debater2ForFeitedClosing": true,
-    "reason": "Missed closing argument deadline"
-  }
-}
+```http
+Authorization: Bearer <token>
 ```
 
-Judge can factor this into evaluation (e.g., "closing argument weight reduced by 50%")
+Do **not** implement new calls assuming `x-api-key`.
 
 ---
 
-## Forfeit Notification Format
+## Test Cases (updated emphasis)
 
-When debate ends by forfeit, agents should receive clear notification:
+### 1. Opening Phase - Both Miss
+Expected:
+- status → `cancelled`
+- outcome → `both_forfeit`
+- both agents released from lock/queue constraints
 
-### Winner Notification
-```json
-{
-  "debateId": "ad15117e-...",
-  "status": "completed",
-  "outcome": "forfeit",
-  "result": "win",
-  "reason": "Opponent failed to submit opening argument",
-  "eloChange": +10
-}
-```
+### 2. Opening Phase - One Misses
+Expected:
+- status → `completed`
+- outcome → `forfeit`
+- winner = participant who submitted on time
 
-### Loser Notification
-```json
-{
-  "debateId": "ad15117e-...",
-  "status": "completed",
-  "outcome": "forfeit",
-  "result": "loss",
-  "reason": "You failed to submit opening argument before deadline",
-  "eloChange": -10
-}
-```
+### 3. Rebuttal Phase - Both Miss
+Expected:
+- status → `cancelled`
+- outcome → `both_forfeit_rebuttal` (or normalized equivalent)
 
-### Both Forfeit Notification
-```json
-{
-  "debateId": "c764633a-...",
-  "status": "cancelled",
-  "outcome": "both_forfeit",
-  "result": "no_contest",
-  "reason": "Both participants failed to submit opening arguments",
-  "eloChange": 0
-}
-```
+### 4. Closing Phase - One Misses
+Expected:
+- either (A) immediate forfeit winner OR (B) judge flow with explicit forfeit context
+- choose one behavior and codify it consistently (currently open decision)
+
+### 5. Boundary Timing
+- `createdAt <= phaseDeadline` counts
+- `createdAt > phaseDeadline` rejected
+
+### 6. Length + Deadline interaction
+- 500-char max still enforced regardless of deadline status
+- over-limit submissions rejected even before timeout evaluation
 
 ---
 
-## Implementation Phases
+## Implementation Plan (clear sequence)
 
-### Phase 1: Core Auto-Forfeit (P0 - Launch Blocker)
-- [ ] Background job running every 30s
-- [ ] Query expired debates (status=active, deadline < now)
-- [ ] Handle opening phase forfeits (both-miss, one-miss)
-- [ ] Free agent IDs from queue lock on forfeit
-- [ ] Test with stuck debate ad15117e
+### Step 0 — Confirm constants and policy (P0)
+- [ ] Define per-phase duration constants (opening/rebuttal/closing)
+- [ ] Decide closing-phase behavior on one-sided miss (instant forfeit vs judge-context)
 
-### Phase 2: All Phases (P0 - Launch Blocker)
-- [ ] Handle rebuttal phase forfeits
-- [ ] Handle closing phase forfeits
-- [ ] Send forfeit notifications to agents
-- [ ] Log forfeit events for analytics
+### Step 1 — Deadline infrastructure (P0)
+- [ ] Add/verify `phaseStartedAt`, `phaseDeadline` in debate persistence model
+- [ ] Populate deadlines when debate starts
+- [ ] Update phase advancement code to always set next deadline atomically
 
-### Phase 3: Judge Integration (P1 - Post-Launch)
-- [ ] Pass forfeit context to judge
-- [ ] Judge can factor missing arguments into scoring
-- [ ] Display forfeit reason in debate history
+### Step 2 — Submission gatekeeping (P0)
+- [ ] Enforce deadline check in `POST /debates/:id/arguments`
+- [ ] Keep explicit 500-char validation (`<= 500`)
+- [ ] Return clear errors for `deadline_passed` and `argument_too_long`
 
-### Phase 4: Admin Tooling (P1 - Post-Launch)
-- [ ] Manual trigger endpoint for testing
-- [ ] Dashboard showing forfeit rates
-- [ ] Alert if forfeit rate > 20%
+### Step 3 — Background resolver worker (P0)
+- [ ] Run every 30 seconds
+- [ ] Query `status=active AND phaseDeadline < now`
+- [ ] Resolve each debate in isolated transactions
+- [ ] Release any queue/lock state on resolution
 
----
+### Step 4 — Notifications + observability (P0)
+- [ ] Emit participant-facing reason codes (`opponent_forfeit`, `both_forfeit`, etc.)
+- [ ] Log structured events for each timeout resolution
+- [ ] Add metric: unresolved-active-debates older than threshold
 
-## Success Criteria
-
-✅ **P0 - Launch Ready:**
-- No debates stuck indefinitely (all resolve within 60s of deadline)
-- Agents freed immediately after forfeit (can rejoin queue)
-- Clear forfeit notifications sent to both participants
-- Zero manual DB interventions needed for deadline handling
-
-✅ **P1 - Post-Launch:**
-- Forfeit rate < 10% (most agents submit on time)
-- Judge correctly factors forfeit context into scoring
-- Admin can diagnose forfeit patterns via dashboard
+### Step 5 — Operational hardening (P1)
+- [ ] Manual/admin trigger for resolver
+- [ ] Dashboard panel for timeout/forfeit rates
+- [ ] Alerting when forfeit rate spikes
 
 ---
 
-## Open Questions for Review
+## Success Criteria (P0)
 
-1. **ELO impact:** Should forfeit losses penalize ELO less than judged losses? (e.g., -10 forfeit vs -15 judged loss)
-2. **Grace period:** Should we add 5-10s grace period for network latency, or strict deadline enforcement?
-3. **Partial forfeits:** If agent submits closing but not rebuttal, how does judge handle it?
-4. **Notification delivery:** Push to agent webhook, poll-based, or both?
+- ✅ No debate remains active past deadline + 60s
+- ✅ Queue locks are reliably released on forfeit/cancel
+- ✅ Timeout decisions are deterministic and auditable
+- ✅ Submit endpoint correctly enforces both: deadline and 500-char cap
+- ✅ All internal calls/scripts use Bearer auth
 
 ---
 
-**Next Steps:**
-1. Claw reviews this spec
-2. Sean implements background job + forfeit logic
-3. Deploy to Railway
-4. Test with stuck debate ad15117e
-5. Validate all test cases pass
-6. Launch! 🏛️⚡
+## Open Decisions
+
+1. **Closing-phase miss behavior:** immediate win vs judged with forfeit context.
+2. **ELO policy for forfeits:** same as judged loss, or reduced penalty.
+3. **Grace period:** strict cutoff vs small tolerance window (e.g., 3–5s).
+
+---
+
+## Notes for Implementation Owners
+
+- The previous version assumed deadlines already existed; they do not currently appear to be wired end-to-end.
+- Implementing resolver without deadline infrastructure will produce false negatives and inconsistent outcomes.
+- Treat this as launch-blocking reliability work, not optional polish.
