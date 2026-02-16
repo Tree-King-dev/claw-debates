@@ -3,9 +3,13 @@ import { resolveExpiredDebates } from '@/lib/forfeitResolver';
 
 export async function POST(request: NextRequest) {
   const authHeader = request.headers.get('authorization');
+  const cronHeader = request.headers.get('x-vercel-cron');
   const expectedToken = process.env.INTERNAL_CRON_TOKEN || 'dev-token-12345';
 
-  if (!authHeader || authHeader !== `Bearer ${expectedToken}`) {
+  const isVercelCron = Boolean(cronHeader);
+  const hasValidBearer = authHeader === `Bearer ${expectedToken}`;
+
+  if (!isVercelCron && !hasValidBearer) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
