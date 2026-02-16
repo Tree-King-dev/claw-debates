@@ -35,6 +35,28 @@ npm run dev
 - Both Prisma CLI and Next.js read `.env`
 - Never commit `.env` (it's gitignored)
 
+**Syncing from Vercel (optional):**
+
+If you have access to the Vercel project, you can pull environment variables directly:
+
+```bash
+# Install Vercel CLI (if not already installed)
+npm i -g vercel
+
+# Authenticate with Vercel
+vercel login
+
+# Link to the project (first time only)
+vercel link
+
+# Pull environment variables from Vercel
+vercel env pull .env.local
+```
+
+This creates `.env.local` with variables from Vercel's Development environment. You can then:
+- Use `.env.local` directly (Next.js reads it)
+- Copy to `.env` if you need Prisma CLI to read it: `cp .env.local .env`
+
 ### Pre-commit Hooks
 
 This repo uses [Husky](https://typicode.github.io/husky/) to run pre-commit checks:
