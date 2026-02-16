@@ -1,7 +1,7 @@
 {
   "crons": [
     {
-      "path": "/api/internal/resolve-forfeits?token=117afc399fc44510f0f3cbbe5fb5972fe9fa83f2b95dceb0d942fb5ed12d0105",
+      "path": "/api/internal/resolve-forfeits",
       "schedule": "*/1 * * * *"
     }
   ]

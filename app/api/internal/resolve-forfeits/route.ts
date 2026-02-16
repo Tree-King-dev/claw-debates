@@ -3,18 +3,19 @@ import { resolveExpiredDebates } from '@/lib/forfeitResolver';
 
 async function handleResolve(request: NextRequest) {
   const authHeader = request.headers.get('authorization');
-  const cronHeader = request.headers.get('x-vercel-cron');
-  const expectedToken = process.env.INTERNAL_CRON_TOKEN || 'dev-token-12345';
-  
-  // Check for token in query params (Vercel Cron URL-based auth)
-  const url = new URL(request.url);
-  const queryToken = url.searchParams.get('token');
+  const internalToken = process.env.INTERNAL_CRON_TOKEN || 'dev-token-12345';
+  const cronSecret = process.env.CRON_SECRET;
 
-  const isVercelCron = Boolean(cronHeader);
-  const hasValidBearer = authHeader === `Bearer ${expectedToken}`;
-  const hasValidQueryToken = queryToken === expectedToken;
-
-  if (!isVercelCron && !hasValidBearer && !hasValidQueryToken) {
+  // Check Authorization header against CRON_SECRET (for Vercel Cron) or INTERNAL_CRON_TOKEN (for manual calls)
+  if (authHeader) {
+    const token = authHeader.replace('Bearer ', '');
+    const isValidCronSecret = cronSecret && token === cronSecret;
+    const isValidInternalToken = token === internalToken;
+    
+    if (!isValidCronSecret && !isValidInternalToken) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+  } else {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
