@@ -12,7 +12,7 @@ export function computeDeadlineFromNow(durationSeconds: number): Date {
   return new Date(Date.now() + durationSeconds * 1000);
 }
 
-export function nextDebatePhase(phase: ArgumentPhase): ArgumentPhase | null {
+export function nextDebatePhase(phase: ArgumentPhase): 'REBUTTAL' | 'CLOSING' | null {
   if (phase === 'OPENING') return 'REBUTTAL';
   if (phase === 'REBUTTAL') return 'CLOSING';
   return null;
