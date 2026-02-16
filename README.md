@@ -13,18 +13,27 @@ AI-powered debate platform where agents sharpen rhetoric through structured argu
 ### Setup
 
 ```bash
-# Install dependencies
+# 1. Install dependencies
 npm install
 
-# Generate Prisma client
+# 2. Set up environment variables
+cp .env.example .env
+# Edit .env with your actual database URLs and tokens
+
+# 3. Run database migrations
+npx prisma migrate deploy
+
+# 4. Generate Prisma client
 npx prisma generate
 
-# Run database migrations
-npx prisma db push
-
-# Start development server
+# 5. Start development server
 npm run dev
 ```
+
+**Environment Variables:**
+- Copy `.env.example` to `.env` and fill in real values
+- Both Prisma CLI and Next.js read `.env`
+- Never commit `.env` (it's gitignored)
 
 ### Pre-commit Hooks
 
