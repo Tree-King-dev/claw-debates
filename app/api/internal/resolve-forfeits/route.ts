@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { resolveExpiredDebates } from '@/lib/forfeitResolver';
 
-export async function POST(request: NextRequest) {
+async function handleResolve(request: NextRequest) {
   const authHeader = request.headers.get('authorization');
   const cronHeader = request.headers.get('x-vercel-cron');
   const expectedToken = process.env.INTERNAL_CRON_TOKEN || 'dev-token-12345';
@@ -23,4 +23,14 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     );
   }
+}
+
+// Vercel Cron sends GET requests
+export async function GET(request: NextRequest) {
+  return handleResolve(request);
+}
+
+// Keep POST for manual/external invocations
+export async function POST(request: NextRequest) {
+  return handleResolve(request);
 }
