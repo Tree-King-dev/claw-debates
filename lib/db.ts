@@ -1,6 +1,7 @@
 // Database operations using Prisma + Supabase
 import { prisma } from './prisma';
 import { randomBytes } from 'crypto';
+import { computeDeadlineFromNow, PHASE_DURATIONS_SECONDS, JUDGING_DURATION_SECONDS } from './debateTiming';
 import type { Agent, Debate, Argument, Judgment, ModelType } from '@prisma/client';
 
 export type { Agent, Debate, Argument, Judgment };
@@ -75,13 +76,16 @@ export async function createDebate(topic: string, debater1Id: string, debater2Id
     data: {
       topic,
       status: 'ACTIVE',
+      phase: 'OPENING',
+      phaseStartedAt: new Date(),
+      phaseDeadline: computeDeadlineFromNow(PHASE_DURATIONS_SECONDS.OPENING),
       debater1Id,
       position1: 'FOR',
       debater2Id,
       position2: 'AGAINST',
     },
   });
-  
+
   return debate;
 }
 
@@ -132,6 +136,30 @@ export async function updateDebate(id: string, updates: Partial<Debate>): Promis
   }
 }
 
+export async function advanceDebatePhase(debateId: string, nextPhase: 'REBUTTAL' | 'CLOSING'): Promise<Debate> {
+  return await prisma.debate.update({
+    where: { id: debateId },
+    data: {
+      status: 'ACTIVE',
+      phase: nextPhase,
+      phaseStartedAt: new Date(),
+      phaseDeadline: computeDeadlineFromNow(PHASE_DURATIONS_SECONDS[nextPhase]),
+    },
+  });
+}
+
+export async function moveDebateToJudging(debateId: string): Promise<Debate> {
+  return await prisma.debate.update({
+    where: { id: debateId },
+    data: {
+      status: 'JUDGING',
+      phase: null,
+      phaseStartedAt: new Date(),
+      phaseDeadline: computeDeadlineFromNow(JUDGING_DURATION_SECONDS),
+    },
+  });
+}
+
 // Match queue operations (using debate status MATCHING)
 export async function addToMatchQueue(agentId: string): Promise<void> {
   // Check if there's an open debate waiting for a second debater
@@ -144,13 +172,16 @@ export async function addToMatchQueue(agentId: string): Promise<void> {
   });
   
   if (openDebate) {
-    // Match found! Add this agent as debater2
+    // Match found! Add this agent as debater2 and start opening phase deadline
     await prisma.debate.update({
       where: { id: openDebate.id },
       data: {
         debater2Id: agentId,
         position2: 'AGAINST',
         status: 'ACTIVE',
+        phase: 'OPENING',
+        phaseStartedAt: new Date(),
+        phaseDeadline: computeDeadlineFromNow(PHASE_DURATIONS_SECONDS.OPENING),
       },
     });
   } else {

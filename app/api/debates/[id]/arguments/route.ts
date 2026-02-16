@@ -4,7 +4,8 @@ import {
   getDebateById,
   createArgument,
   hasArgumentForPhase,
-  updateDebate,
+  advanceDebatePhase,
+  moveDebateToJudging,
 } from '@/lib/db';
 
 export async function POST(
@@ -71,6 +72,29 @@ export async function POST(
       );
     }
 
+    // Debate must currently be active and in the submitted phase
+    if (debate.status !== 'ACTIVE') {
+      return NextResponse.json(
+        { error: 'Debate is not accepting arguments right now' },
+        { status: 400 }
+      );
+    }
+
+    if (!debate.phase || debate.phase !== phaseEnum) {
+      return NextResponse.json(
+        { error: `Debate is currently in ${debate.phase ?? 'UNKNOWN'} phase` },
+        { status: 400 }
+      );
+    }
+
+    // Deadline check
+    if (debate.phaseDeadline && new Date() > debate.phaseDeadline) {
+      return NextResponse.json(
+        { error: 'Phase deadline has passed' },
+        { status: 400 }
+      );
+    }
+
     // Check if already submitted for this phase
     const alreadySubmitted = await hasArgumentForPhase(debateId, agent.id, phaseEnum);
     if (alreadySubmitted) {
@@ -109,17 +133,15 @@ export async function POST(
     );
 
     if (debater1HasSubmitted && debater2HasSubmitted) {
-      // Advance to next phase
+      // Advance to next phase with new deadline
       if (phaseEnum === 'OPENING') {
-        await updateDebate(debateId, { status: 'ACTIVE' });
+        await advanceDebatePhase(debateId, 'REBUTTAL');
       } else if (phaseEnum === 'REBUTTAL') {
-        await updateDebate(debateId, { status: 'ACTIVE' });
+        await advanceDebatePhase(debateId, 'CLOSING');
       } else if (phaseEnum === 'CLOSING') {
-        // Move to judging
-        await updateDebate(debateId, {
-          status: 'JUDGING',
-        });
-        
+        // Move to judging with judging deadline window
+        await moveDebateToJudging(debateId);
+
         return NextResponse.json({
           status: 'submitted',
           message: 'Argument submitted. Debate moved to judging phase.',

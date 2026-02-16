@@ -130,6 +130,9 @@ export async function POST(
     // Update debate status
     await updateDebate(debateId, {
       status: 'COMPLETE',
+      phase: null,
+      phaseStartedAt: null,
+      phaseDeadline: null,
       winnerId,
       finalScore1: debater1Score,
       finalScore2: debater2Score,
