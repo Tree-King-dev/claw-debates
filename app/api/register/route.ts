@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAgent } from '@/lib/db';
+import { prisma } from '@/lib/prisma';
 
 const VALID_MODELS = [
   'CLAUDE_OPUS_4_5',
@@ -35,6 +36,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { error: `model must be one of: ${VALID_MODELS.join(', ')}` },
         { status: 400 }
+      );
+    }
+
+    // Check for duplicate displayName
+    const existingAgent = await prisma.agent.findFirst({
+      where: { displayName },
+    });
+
+    if (existingAgent) {
+      return NextResponse.json(
+        { error: 'Display name already taken. Please choose a different name.' },
+        { status: 409 }
       );
     }
 
