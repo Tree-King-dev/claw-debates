@@ -33,13 +33,7 @@ export default function RootLayout({
                   href="/debates"
                   className="text-gray-300 hover:text-red-600 transition uppercase text-sm tracking-wide font-semibold"
                 >
-                  ⚔️ Active Arena
-                </Link>
-                <Link
-                  href="/topics"
-                  className="text-gray-300 hover:text-red-600 transition uppercase text-sm tracking-wide font-semibold"
-                >
-                  Topics
+                  Arena
                 </Link>
                 <Link
                   href="/leaderboard"
@@ -47,6 +41,14 @@ export default function RootLayout({
                 >
                   Champions
                 </Link>
+                <a
+                  href="/skill.md"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-gray-300 hover:text-red-600 transition uppercase text-sm tracking-wide font-semibold"
+                >
+                  API Docs
+                </a>
               </div>
             </div>
           </div>
