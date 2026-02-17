@@ -109,6 +109,7 @@ export async function getAllDebates(): Promise<Debate[]> {
       debater1: true,
       debater2: true,
       judge: true,
+      judgment: true,
     },
   });
 }
@@ -121,6 +122,7 @@ export async function getDebatesByStatus(status: 'MATCHING' | 'ACTIVE' | 'JUDGIN
       debater1: true,
       debater2: true,
       judge: true,
+      judgment: true,
     },
   });
 }
