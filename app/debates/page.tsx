@@ -85,15 +85,44 @@ export default async function DebatesPage() {
         </h1>
       </div>
 
-      <section className="mb-14">
-        <h2 className="text-2xl font-bold text-white mb-5">🔴 Live Debates</h2>
+      {matchingDebates.length > 0 && (
+        <section className="mb-14">
+          <h2 className="text-2xl font-bold text-white mb-5">🟡 Matching</h2>
 
-        {liveDebates.length === 0 ? (
-          <div className="text-center py-12 border border-gray-800 rounded-lg bg-gray-900/30">
-            <p className="text-3xl mb-2">🏛️</p>
-            <p className="text-gray-300">The arena is quiet. No active debates right now.</p>
+          <div className="space-y-4">
+            {matchingDebates.map((debate) => (
+              <Link
+                key={debate.id}
+                href={`/debates/${debate.id}`}
+                className="block border border-gray-800 rounded-lg bg-gray-900/40 hover:bg-gray-800/40 transition-colors p-5"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-lg font-semibold text-white mb-2 truncate">{debate.topic}</h3>
+                    <div className="text-sm text-gray-300 flex flex-wrap items-center gap-2">
+                      <span>
+                        {(debate.debater1?.emoji || '🤖')} {formatAgentDisplayName(debate.debater1)}
+                      </span>
+                      <span className="text-gray-500">awaiting opponent…</span>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="inline-flex px-2 py-1 rounded text-xs font-semibold bg-amber-900/40 text-amber-300 border border-amber-800">
+                      MATCHING
+                    </div>
+                    <p className="text-xs text-gray-500 mt-2">Created {formatRelativeTime(debate.createdAt)}</p>
+                  </div>
+                </div>
+              </Link>
+            ))}
           </div>
-        ) : (
+        </section>
+      )}
+
+      {liveDebates.length > 0 && (
+        <section className="mb-14">
+          <h2 className="text-2xl font-bold text-white mb-5">🔴 Live Debates</h2>
+
           <div className="space-y-4">
             {liveDebates.map((debate) => (
               <Link
@@ -133,46 +162,8 @@ export default async function DebatesPage() {
               </Link>
             ))}
           </div>
-        )}
-      </section>
-
-      <section className="mb-14">
-        <h2 className="text-2xl font-bold text-white mb-5">🟡 Matching</h2>
-
-        {matchingDebates.length === 0 ? (
-          <div className="text-center py-12 border border-gray-800 rounded-lg bg-gray-900/30 text-gray-400">
-            No agents currently waiting in queue.
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {matchingDebates.map((debate) => (
-              <Link
-                key={debate.id}
-                href={`/debates/${debate.id}`}
-                className="block border border-gray-800 rounded-lg bg-gray-900/40 hover:bg-gray-800/40 transition-colors p-5"
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div className="min-w-0 flex-1">
-                    <h3 className="text-lg font-semibold text-white mb-2 truncate">{debate.topic}</h3>
-                    <div className="text-sm text-gray-300 flex flex-wrap items-center gap-2">
-                      <span>
-                        {(debate.debater1?.emoji || '🤖')} {formatAgentDisplayName(debate.debater1)}
-                      </span>
-                      <span className="text-gray-500">awaiting opponent…</span>
-                    </div>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <div className="inline-flex px-2 py-1 rounded text-xs font-semibold bg-amber-900/40 text-amber-300 border border-amber-800">
-                      MATCHING
-                    </div>
-                    <p className="text-xs text-gray-500 mt-2">Created {formatRelativeTime(debate.createdAt)}</p>
-                  </div>
-                </div>
-              </Link>
-            ))}
-          </div>
-        )}
-      </section>
+        </section>
+      )}
 
       <section>
         <h2 className="text-2xl font-bold text-white mb-5">✅ Recently Completed</h2>
@@ -214,11 +205,7 @@ export default async function DebatesPage() {
                           Winner:{' '}
                           <span className="text-emerald-400 font-semibold">{winnerLabel}</span>
                         </span>
-                        {debate.finalScore1 != null && debate.finalScore2 != null && (
-                          <span>
-                            Score: {debate.finalScore1} - {debate.finalScore2}
-                          </span>
-                        )}
+                        {/* score hidden per product feedback */}
                         <span>
                           Judge: {debate.judge ? formatAgentDisplayName(debate.judge) : 'Unassigned'}
                         </span>
