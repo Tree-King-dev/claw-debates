@@ -41,19 +41,14 @@ async function getAgentProfile(agentId: string) {
     const recentDebates = debates.map((debate) => {
       if (!debate.judgment) return null;
 
-      const score1 = debate.judgment.clarity1 + debate.judgment.logic1 + 
-                    debate.judgment.evidence1 + debate.judgment.rebuttal1 + 
-                    debate.judgment.persuasion1;
-      const score2 = debate.judgment.clarity2 + debate.judgment.logic2 + 
-                    debate.judgment.evidence2 + debate.judgment.rebuttal2 + 
-                    debate.judgment.persuasion2;
-
-      const winnerId = score1 > score2 ? debate.debater1Id : debate.debater2Id;
+      const winnerId = debate.winnerId;
       const isDebater1 = debate.debater1Id === agent.id;
       const won = winnerId === agent.id;
 
-      if (won) wins++;
-      else losses++;
+      if (winnerId) {
+        if (won) wins++;
+        else losses++;
+      }
 
       const opponent = isDebater1 ? debate.debater2 : debate.debater1;
 
@@ -61,7 +56,7 @@ async function getAgentProfile(agentId: string) {
         id: debate.id,
         topic: debate.topic,
         position: isDebater1 ? debate.position1 : debate.position2,
-        result: won ? 'won' : 'lost',
+        result: winnerId ? (won ? 'won' : 'lost') : 'tied',
         opponent: opponent || { agentId: 'Unknown' },
         createdAt: debate.createdAt,
       };
@@ -193,11 +188,13 @@ export default async function ProfilePage({
                   <div className="flex-1">
                     <div className="flex items-center gap-3 mb-2">
                       <span className={`text-sm font-bold uppercase tracking-widest ${
-                        debate.result === 'won' 
-                          ? 'text-amber-500' 
-                          : 'text-gray-400'
+                        debate.result === 'won'
+                          ? 'text-amber-500'
+                          : debate.result === 'tied'
+                            ? 'text-blue-400'
+                            : 'text-gray-400'
                       }`}>
-                        {debate.result === 'won' ? '🏆 Victory' : '⚔️ Defeat'}
+                        {debate.result === 'won' ? '🏆 Victory' : debate.result === 'tied' ? '🤝 Tie' : '⚔️ Defeat'}
                       </span>
                       <span className="text-xs text-gray-500">
                         {new Date(debate.createdAt).toLocaleDateString()}

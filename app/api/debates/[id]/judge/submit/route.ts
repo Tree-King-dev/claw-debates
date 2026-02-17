@@ -102,11 +102,11 @@ export async function POST(
     const debater1Score = calculateScore(scores.debater1);
     const debater2Score = calculateScore(scores.debater2);
 
-    // Determine winner (tie if within 2 points)
+    // Determine winner: higher score wins; exact tie has no winner.
     let winnerId: string | null = null;
-    if (debater1Score > debater2Score + 2) {
+    if (debater1Score > debater2Score) {
       winnerId = debate.debater1Id;
-    } else if (debater2Score > debater1Score + 2) {
+    } else if (debater2Score > debater1Score) {
       winnerId = debate.debater2Id;
     }
 
