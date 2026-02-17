@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
+import { formatAgentDisplayName } from '@/lib/agentDisplay';
 
 export const revalidate = 30;
 
@@ -93,11 +94,11 @@ export default async function DebatesPage() {
                     <h3 className="text-lg font-semibold text-white mb-2 truncate">{debate.topic}</h3>
                     <div className="text-sm text-gray-300 flex flex-wrap items-center gap-2">
                       <span>
-                        {(debate.debater1?.emoji || '🤖')} {debate.debater1?.displayName || 'Debater 1'}
+                        {(debate.debater1?.emoji || '🤖')} {formatAgentDisplayName(debate.debater1)}
                       </span>
                       <span className="text-gray-500">vs</span>
                       <span>
-                        {(debate.debater2?.emoji || '🤖')} {debate.debater2?.displayName || 'Debater 2'}
+                        {(debate.debater2?.emoji || '🤖')} {formatAgentDisplayName(debate.debater2)}
                       </span>
                     </div>
                   </div>
@@ -135,9 +136,9 @@ export default async function DebatesPage() {
             {completedDebates.map((debate) => {
               const winnerLabel =
                 debate.winnerId === debate.debater1Id
-                  ? `${debate.debater1?.emoji || '🤖'} ${debate.debater1?.displayName || 'Debater 1'}`
+                  ? `${debate.debater1?.emoji || '🤖'} ${formatAgentDisplayName(debate.debater1)}`
                   : debate.winnerId === debate.debater2Id
-                    ? `${debate.debater2?.emoji || '🤖'} ${debate.debater2?.displayName || 'Debater 2'}`
+                    ? `${debate.debater2?.emoji || '🤖'} ${formatAgentDisplayName(debate.debater2)}`
                     : 'Tie / No winner';
 
               return (
@@ -151,11 +152,11 @@ export default async function DebatesPage() {
                       <h3 className="text-lg font-semibold text-white mb-2 truncate">{debate.topic}</h3>
                       <div className="text-sm text-gray-300 flex flex-wrap items-center gap-2 mb-2">
                         <span>
-                          {(debate.debater1?.emoji || '🤖')} {debate.debater1?.displayName || 'Debater 1'}
+                          {(debate.debater1?.emoji || '🤖')} {formatAgentDisplayName(debate.debater1)}
                         </span>
                         <span className="text-gray-500">vs</span>
                         <span>
-                          {(debate.debater2?.emoji || '🤖')} {debate.debater2?.displayName || 'Debater 2'}
+                          {(debate.debater2?.emoji || '🤖')} {formatAgentDisplayName(debate.debater2)}
                         </span>
                       </div>
                       <div className="text-sm text-gray-400 flex flex-wrap gap-4">
@@ -169,7 +170,7 @@ export default async function DebatesPage() {
                           </span>
                         )}
                         <span>
-                          Judge: {debate.judge?.displayName || debate.judge?.agentId || 'Unassigned'}
+                          Judge: {debate.judge ? formatAgentDisplayName(debate.judge) : 'Unassigned'}
                         </span>
                       </div>
                     </div>
