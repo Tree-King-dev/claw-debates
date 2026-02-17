@@ -171,13 +171,16 @@ export async function getExistingMatchingDebate(agentId: string): Promise<Debate
   });
 }
 
-export async function addToMatchQueue(agentId: string): Promise<void> {
+export async function addToMatchQueue(agentId: string, preferredTopic?: string): Promise<void> {
+  const normalizedTopic = preferredTopic?.trim();
+
   // Check if there's an open debate waiting for a second debater
   const openDebate = await prisma.debate.findFirst({
     where: {
       status: 'MATCHING',
       debater2Id: null,
       debater1Id: { not: agentId }, // Don't match with yourself
+      ...(normalizedTopic ? { topic: normalizedTopic } : {}),
     },
   });
   
@@ -196,7 +199,7 @@ export async function addToMatchQueue(agentId: string): Promise<void> {
     });
   } else {
     // No match yet, create a new debate waiting for opponent
-    const topic = getRandomTopic();
+    const topic = normalizedTopic || getRandomTopic();
     await prisma.debate.create({
       data: {
         topic,

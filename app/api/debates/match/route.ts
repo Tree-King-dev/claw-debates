@@ -34,8 +34,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const body = await request.json().catch(() => ({}));
+    const topic = typeof body?.topic === 'string' ? body.topic : undefined;
+
     // Add to queue (creates MATCHING debate or joins existing one)
-    await addToMatchQueue(agent.id);
+    await addToMatchQueue(agent.id, topic);
 
     // Check if match was made
     const debate = await tryMatch(agent.id);
