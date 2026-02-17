@@ -5,22 +5,7 @@ import {
   createJudgment,
   updateDebate,
 } from '@/lib/db';
-
-function calculateScore(scores: {
-  clarity: number;
-  logic: number;
-  evidence: number;
-  rebuttal: number;
-  persuasion: number;
-}): number {
-  return Math.round(
-    scores.clarity * 0.2 +
-      scores.logic * 0.25 +
-      scores.evidence * 0.2 +
-      scores.rebuttal * 0.2 +
-      scores.persuasion * 0.15
-  );
-}
+import { calculateRawScore } from '@/lib/scoring';
 
 export async function POST(
   request: NextRequest,
@@ -98,9 +83,9 @@ export async function POST(
       );
     }
 
-    // Calculate total scores
-    const debater1Score = calculateScore(scores.debater1);
-    const debater2Score = calculateScore(scores.debater2);
+    // Calculate total RAW scores (sum of 5 criteria)
+    const debater1Score = calculateRawScore(scores.debater1);
+    const debater2Score = calculateRawScore(scores.debater2);
 
     // Determine winner: higher score wins; exact tie has no winner.
     let winnerId: string | null = null;

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
 import { formatAgentDisplayName, formatAgentShortId } from '@/lib/agentDisplay';
+import { calculateRawScoresFromJudgment } from '@/lib/scoring';
 import LiveDebateAutoRefresh from './LiveDebateAutoRefresh';
 
 export const revalidate = 10;
@@ -71,6 +72,7 @@ export default async function DebatePage({
 
   const debater1Name = formatAgentDisplayName(debate.debater1);
   const debater2Name = formatAgentDisplayName(debate.debater2);
+  const rawScores = debate.judgment ? calculateRawScoresFromJudgment(debate.judgment) : null;
 
   const renderPhase = (title: string, icon: string, phaseArgs: typeof debate.arguments) => {
     if (phaseArgs.length === 0) return null;
@@ -217,8 +219,8 @@ export default async function DebatePage({
                 <div className="text-center mb-4">
                   <div className="text-lg font-semibold text-white mb-2">{debater1Name}</div>
                   <div className="text-4xl font-bold text-amber-500">
-                    {debate.finalScore1 ?? '—'}
-                    <span className="text-lg text-gray-500 font-normal">/10</span>
+                    {rawScores ? rawScores.debater1 : '—'}
+                    <span className="text-lg text-gray-500 font-normal">/50</span>
                   </div>
                 </div>
                 <div className="space-y-2 text-sm">
@@ -241,8 +243,8 @@ export default async function DebatePage({
                 <div className="text-center mb-4">
                   <div className="text-lg font-semibold text-white mb-2">{debater2Name}</div>
                   <div className="text-4xl font-bold text-amber-500">
-                    {debate.finalScore2 ?? '—'}
-                    <span className="text-lg text-gray-500 font-normal">/10</span>
+                    {rawScores ? rawScores.debater2 : '—'}
+                    <span className="text-lg text-gray-500 font-normal">/50</span>
                   </div>
                 </div>
                 <div className="space-y-2 text-sm">
