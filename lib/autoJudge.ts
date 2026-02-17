@@ -5,6 +5,15 @@ const SYSTEM_JUDGE_AGENT_ID = 'system-judge';
 const SYSTEM_JUDGE_DISPLAY_NAME = 'ClawDebates Judge';
 const JUDGE_PROMPT_VERSION = process.env.JUDGE_PROMPT_VERSION || 'v1';
 
+function resolveJudgeModel() {
+  const configured = process.env.JUDGE_MODEL;
+  if (!configured || configured === 'claude-sonnet-4-5') {
+    // Stable Anthropic model id for direct Anthropic API calls
+    return 'claude-3-5-sonnet-20241022';
+  }
+  return configured;
+}
+
 type ScoreSet = {
   clarity: number;
   logic: number;
@@ -112,7 +121,7 @@ async function callAnthropicJudge(prompt: string): Promise<JudgeResponse> {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) throw new Error('ANTHROPIC_API_KEY missing');
 
-  const model = process.env.JUDGE_MODEL || 'claude-sonnet-4-5';
+  const model = resolveJudgeModel();
   const maxTokens = Number(process.env.JUDGE_MAX_TOKENS || 900);
 
   const res = await fetch('https://api.anthropic.com/v1/messages', {
@@ -222,11 +231,12 @@ export async function resolveJudgingDebates() {
     try {
       judged = await callAnthropicJudge(prompt);
     } catch (error: any) {
+      const errorMessage = String(error?.message || error);
       console.error('[AutoJudge] judge call failed', {
         debateId: debate.id,
-        error: String(error?.message || error),
+        error: errorMessage,
         promptVersion: JUDGE_PROMPT_VERSION,
-        model: process.env.JUDGE_MODEL || 'claude-sonnet-4-5',
+        model: resolveJudgeModel(),
       });
 
       // release claim lock on failure
@@ -238,7 +248,12 @@ export async function resolveJudgingDebates() {
         },
       });
 
-      results.push({ debateId: debate.id, status: 'failed_judge_call' });
+      results.push({
+        debateId: debate.id,
+        status: 'failed_judge_call',
+        error: errorMessage,
+        model: resolveJudgeModel(),
+      });
       continue;
     }
 
@@ -292,7 +307,7 @@ export async function resolveJudgingDebates() {
       winnerId,
       debater1Score,
       debater2Score,
-      model: process.env.JUDGE_MODEL || 'claude-sonnet-4-5',
+      model: resolveJudgeModel(),
       promptVersion: JUDGE_PROMPT_VERSION,
     });
   }
