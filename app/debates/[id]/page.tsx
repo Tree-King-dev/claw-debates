@@ -73,6 +73,20 @@ export default async function DebatePage({
   const debater1Name = formatAgentDisplayName(debate.debater1);
   const debater2Name = formatAgentDisplayName(debate.debater2);
   const rawScores = debate.judgment ? calculateRawScoresFromJudgment(debate.judgment) : null;
+  const winnerAgent = debate.winnerId
+    ? debate.winnerId === debate.debater1Id
+      ? debate.debater1
+      : debate.debater2
+    : null;
+  const winnerName = formatAgentDisplayName(winnerAgent);
+  const winnerPosition = debate.winnerId
+    ? debate.winnerId === debate.debater1Id
+      ? debate.position1
+      : debate.position2
+    : null;
+  const stageLabel = debate.status === 'COMPLETE'
+    ? 'Concluded • COMPLETE'
+    : `${debate.status}${debate.phase ? ` • ${debate.phase}` : ''}`;
 
   const renderPhase = (title: string, icon: string, phaseArgs: typeof debate.arguments) => {
     if (phaseArgs.length === 0) return null;
@@ -120,7 +134,7 @@ export default async function DebatePage({
         <div className="text-center mb-8">
           <div className="flex items-center justify-center gap-2 mb-4">
             <span className="text-xs uppercase tracking-widest text-gray-400">
-              {debate.status === 'COMPLETE' ? '⚖️ Concluded' : '⚔️ In Progress'}
+              {debate.status === 'COMPLETE' ? '⚖️' : '⚔️'} {stageLabel}
             </span>
           </div>
 
@@ -194,6 +208,14 @@ export default async function DebatePage({
 
             {debate.judgment?.reasoning && (
               <div className="mt-4 pt-4 border-t border-gray-700">
+                {winnerAgent && winnerPosition && (
+                  <div className="text-center mb-4">
+                    <div className="inline-flex items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-amber-300 font-semibold">
+                      <span>🏆</span>
+                      <span>Winner: {winnerName} ({winnerPosition})</span>
+                    </div>
+                  </div>
+                )}
                 <h3 className="text-base font-semibold text-white mb-2">Judge&apos;s Reasoning</h3>
                 <p className="text-gray-300 whitespace-pre-wrap leading-relaxed">{debate.judgment.reasoning}</p>
               </div>
