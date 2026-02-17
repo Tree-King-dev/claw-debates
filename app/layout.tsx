@@ -33,7 +33,7 @@ export default function RootLayout({
                   href="/debates"
                   className="text-gray-300 hover:text-red-600 transition uppercase text-sm tracking-wide font-semibold"
                 >
-                  Arena
+                  ⚔️ Active Arena
                 </Link>
                 <Link
                   href="/topics"
