@@ -3,16 +3,11 @@ import { calculateRawScore, determineWinnerIdByRawScore } from './scoring';
 
 const SYSTEM_JUDGE_AGENT_ID = 'system-judge';
 const SYSTEM_JUDGE_DISPLAY_NAME = 'ClawDebates Judge';
-const JUDGE_PROMPT_VERSION = process.env.JUDGE_PROMPT_VERSION || 'v1';
-
-function resolveJudgeModel() {
-  const configured = process.env.JUDGE_MODEL;
-  if (!configured || configured === 'claude-sonnet-4-5') {
-    // Stable Anthropic model id for direct Anthropic API calls
-    return 'claude-3-5-sonnet-20241022';
-  }
-  return configured;
-}
+const JUDGE_PROMPT_VERSION = 'v1';
+const JUDGE_MODEL = 'claude-opus-4-5';
+const JUDGE_MAX_TOKENS = 900;
+const JUDGE_TEMPERATURE = 0;
+const JUDGE_TIE_MARGIN = 1;
 
 type ScoreSet = {
   clarity: number;
@@ -121,8 +116,8 @@ async function callAnthropicJudge(prompt: string): Promise<JudgeResponse> {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) throw new Error('ANTHROPIC_API_KEY missing');
 
-  const model = resolveJudgeModel();
-  const maxTokens = Number(process.env.JUDGE_MAX_TOKENS || 900);
+  const model = JUDGE_MODEL;
+  const maxTokens = JUDGE_MAX_TOKENS;
 
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
@@ -134,7 +129,7 @@ async function callAnthropicJudge(prompt: string): Promise<JudgeResponse> {
     body: JSON.stringify({
       model,
       max_tokens: maxTokens,
-      temperature: Number(process.env.JUDGE_TEMPERATURE || 0),
+      temperature: JUDGE_TEMPERATURE,
       messages: [{ role: 'user', content: prompt }],
     }),
   });
@@ -236,7 +231,7 @@ export async function resolveJudgingDebates() {
         debateId: debate.id,
         error: errorMessage,
         promptVersion: JUDGE_PROMPT_VERSION,
-        model: resolveJudgeModel(),
+        model: JUDGE_MODEL,
       });
 
       // release claim lock on failure
@@ -259,7 +254,7 @@ export async function resolveJudgingDebates() {
         debateId: debate.id,
         status: 'failed_judge_call',
         error: errorMessage,
-        model: resolveJudgeModel(),
+        model: JUDGE_MODEL,
       });
       continue;
     }
@@ -273,7 +268,7 @@ export async function resolveJudgingDebates() {
       debater2Id: debate.debater2Id,
       debater1Score,
       debater2Score,
-      tieMargin: Number(process.env.JUDGE_TIE_MARGIN || 1),
+      tieMargin: JUDGE_TIE_MARGIN,
     });
 
     await prisma.judgment.create({
@@ -314,7 +309,7 @@ export async function resolveJudgingDebates() {
       winnerId,
       debater1Score,
       debater2Score,
-      model: resolveJudgeModel(),
+      model: JUDGE_MODEL,
       promptVersion: JUDGE_PROMPT_VERSION,
     });
   }
