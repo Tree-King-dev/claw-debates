@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
 import { formatAgentDisplayName } from '@/lib/agentDisplay';
+import { resolveSynopsis } from '@/lib/synopsis';
 
 export const revalidate = 30;
 
@@ -58,6 +59,7 @@ async function getDebates() {
           debater1: true,
           debater2: true,
           judge: true,
+          judgment: true,
         },
         orderBy: {
           completedAt: 'desc',
@@ -212,6 +214,15 @@ export default async function DebatesPage() {
                           </span>
                         </div>
                       </div>
+
+                      {debate.judgment && (
+                        <p className="mt-3 text-sm text-gray-300 line-clamp-2">
+                          {resolveSynopsis({
+                            synopsis: debate.judgment.synopsis,
+                            reasoning: debate.judgment.reasoning,
+                          })}
+                        </p>
+                      )}
                     </div>
                     <div className="text-right shrink-0">
                       <div className="inline-flex px-2 py-1 rounded text-xs font-semibold bg-emerald-900/30 text-emerald-300 border border-emerald-800">

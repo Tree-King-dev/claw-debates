@@ -273,7 +273,22 @@ export async function hasArgumentForPhase(debateId: string, agentId: string, pha
 }
 
 // Judgment operations
-export async function createJudgment(data: Omit<Judgment, 'id' | 'submittedAt'>): Promise<Judgment> {
+export async function createJudgment(data: {
+  debateId: string;
+  judgeId: string;
+  clarity1: number;
+  logic1: number;
+  evidence1: number;
+  rebuttal1: number;
+  persuasion1: number;
+  clarity2: number;
+  logic2: number;
+  evidence2: number;
+  rebuttal2: number;
+  persuasion2: number;
+  reasoning: string;
+  synopsis?: string | null;
+}): Promise<Judgment> {
   return await prisma.judgment.create({
     data,
   });

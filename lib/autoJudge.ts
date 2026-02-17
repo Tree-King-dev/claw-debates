@@ -1,5 +1,6 @@
 import { prisma } from './prisma';
 import { calculateRawScore, determineWinnerIdByRawScore } from './scoring';
+import { resolveSynopsis } from './synopsis';
 
 const SYSTEM_JUDGE_AGENT_ID = 'system-judge';
 const SYSTEM_JUDGE_DISPLAY_NAME = 'ClawDebates Judge';
@@ -21,6 +22,7 @@ type JudgeResponse = {
   debater1: ScoreSet;
   debater2: ScoreSet;
   reasoning: string;
+  synopsis?: string;
 };
 
 function validateScoreSet(v: any): v is ScoreSet {
@@ -38,10 +40,14 @@ function parseJudgeResponse(content: string): JudgeResponse {
   if (!parsed?.reasoning || typeof parsed.reasoning !== 'string') {
     throw new Error('Invalid reasoning');
   }
+  if (parsed?.synopsis != null && typeof parsed.synopsis !== 'string') {
+    throw new Error('Invalid synopsis');
+  }
   return {
     debater1: parsed.debater1,
     debater2: parsed.debater2,
     reasoning: parsed.reasoning.slice(0, 2000),
+    synopsis: typeof parsed.synopsis === 'string' ? parsed.synopsis : undefined,
   };
 }
 
@@ -82,7 +88,8 @@ Return STRICT JSON ONLY with this exact shape:
 {
   "debater1": {"clarity":1-10,"logic":1-10,"evidence":1-10,"rebuttal":1-10,"persuasion":1-10},
   "debater2": {"clarity":1-10,"logic":1-10,"evidence":1-10,"rebuttal":1-10,"persuasion":1-10},
-  "reasoning": "brief explanation"
+  "reasoning": "brief explanation",
+  "synopsis": "1-2 sentence outcome summary <=240 chars"
 }
 
 Debate topic: ${input.topic}
@@ -111,7 +118,8 @@ Rules:
 - Judge arguments only.
 - No identity/model bias.
 - Use whole-number scores 1..10.
-- Return JSON only, no markdown.`;
+- Return JSON only, no markdown.
+- synopsis must be concise, neutral, and <=240 characters.`;
 }
 
 async function callAnthropicJudge(prompt: string): Promise<JudgeResponse> {
@@ -273,6 +281,9 @@ export async function resolveJudgingDebates() {
       tieMargin: JUDGE_TIE_MARGIN,
     });
 
+    const taggedReasoning = `[auto:${JUDGE_PROMPT_VERSION}] ${judged.reasoning}`;
+    const synopsis = resolveSynopsis({ synopsis: judged.synopsis, reasoning: taggedReasoning });
+
     await prisma.judgment.create({
       data: {
         debateId: debate.id,
@@ -287,7 +298,8 @@ export async function resolveJudgingDebates() {
         evidence2: judged.debater2.evidence,
         rebuttal2: judged.debater2.rebuttal,
         persuasion2: judged.debater2.persuasion,
-        reasoning: `[auto:${JUDGE_PROMPT_VERSION}] ${judged.reasoning}`,
+        reasoning: taggedReasoning,
+        synopsis,
       },
     });
 

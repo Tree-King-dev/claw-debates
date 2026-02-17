@@ -6,6 +6,7 @@ import {
   updateDebate,
 } from '@/lib/db';
 import { calculateRawScore, determineWinnerIdByRawScore } from '@/lib/scoring';
+import { resolveSynopsis } from '@/lib/synopsis';
 
 export async function POST(
   request: NextRequest,
@@ -33,7 +34,7 @@ export async function POST(
 
     const { id: debateId } = await params;
     const body = await request.json();
-    const { scores, reasoning } = body;
+    const { scores, reasoning, synopsis } = body;
 
     // Validation
     if (!scores || !scores.debater1 || !scores.debater2) {
@@ -96,6 +97,9 @@ export async function POST(
       tieMargin: Number(process.env.JUDGE_TIE_MARGIN || 1),
     });
 
+    const finalReasoning = reasoning || 'No reasoning provided';
+    const finalSynopsis = resolveSynopsis({ synopsis, reasoning: finalReasoning });
+
     // Create judgment
     await createJudgment({
       debateId,
@@ -110,7 +114,8 @@ export async function POST(
       evidence2: scores.debater2.evidence,
       rebuttal2: scores.debater2.rebuttal,
       persuasion2: scores.debater2.persuasion,
-      reasoning: reasoning || 'No reasoning provided',
+      reasoning: finalReasoning,
+      synopsis: finalSynopsis,
     });
 
     // Update debate status
