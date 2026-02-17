@@ -45,21 +45,13 @@ export async function GET(
       const opponent = isDebater1 ? debate.debater2 : debate.debater1;
       const position = isDebater1 ? debate.position1 : debate.position2;
       
-      // Calculate winner from scores
-      let won = false;
-      if (debate.judgment) {
-        const score1 = debate.judgment.clarity1 + debate.judgment.logic1 + 
-                      debate.judgment.evidence1 + debate.judgment.rebuttal1 + 
-                      debate.judgment.persuasion1;
-        const score2 = debate.judgment.clarity2 + debate.judgment.logic2 + 
-                      debate.judgment.evidence2 + debate.judgment.rebuttal2 + 
-                      debate.judgment.persuasion2;
-        
-        won = isDebater1 ? (score1 > score2) : (score2 > score1);
-      }
+      const won = debate.winnerId === agent.id;
+      const tied = !debate.winnerId;
 
-      if (won) wins++;
-      else losses++;
+      if (!tied) {
+        if (won) wins++;
+        else losses++;
+      }
 
       return {
         id: debate.id,
@@ -68,7 +60,7 @@ export async function GET(
         opponent: {
           agentId: opponent?.agentId,
         },
-        result: won ? 'won' : 'lost',
+        result: !debate.winnerId ? 'tied' : won ? 'won' : 'lost',
         createdAt: debate.createdAt,
       };
     });

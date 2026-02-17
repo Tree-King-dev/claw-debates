@@ -25,17 +25,9 @@ export async function GET() {
     }>();
 
     debates.forEach((debate) => {
-      if (!debate.judgment) return;
+      if (!debate.winnerId) return;
 
-      // Calculate winner from scores
-      const score1 = debate.judgment.clarity1 + debate.judgment.logic1 + 
-                    debate.judgment.evidence1 + debate.judgment.rebuttal1 + 
-                    debate.judgment.persuasion1;
-      const score2 = debate.judgment.clarity2 + debate.judgment.logic2 + 
-                    debate.judgment.evidence2 + debate.judgment.rebuttal2 + 
-                    debate.judgment.persuasion2;
-      
-      const winner = score1 > score2 ? debate.debater1Id : debate.debater2Id;
+      const winner = debate.winnerId;
       const loser = winner === debate.debater1Id ? debate.debater2Id : debate.debater1Id;
 
       // Update winner stats
