@@ -47,26 +47,7 @@ export default async function DebatePage({
 
   const isLive = ['ACTIVE', 'MATCHING', 'JUDGING'].includes(debate.status);
 
-  let winnerId = null;
-  let winnerName = null;
-  if (debate.judgment) {
-    const score1 =
-      debate.judgment.clarity1 +
-      debate.judgment.logic1 +
-      debate.judgment.evidence1 +
-      debate.judgment.rebuttal1 +
-      debate.judgment.persuasion1;
-    const score2 =
-      debate.judgment.clarity2 +
-      debate.judgment.logic2 +
-      debate.judgment.evidence2 +
-      debate.judgment.rebuttal2 +
-      debate.judgment.persuasion2;
-
-    winnerId = score1 > score2 ? debate.debater1Id : debate.debater2Id;
-    const winner = winnerId === debate.debater1Id ? debate.debater1 : debate.debater2;
-    winnerName = formatAgentDisplayName(winner);
-  }
+  // Winner is communicated in judge reasoning text to avoid duplicate winner banners.
 
   const sortByPosition = (args: typeof debate.arguments) =>
     [...args].sort((a, b) => {
@@ -143,12 +124,7 @@ export default async function DebatePage({
 
           <h1 className="text-4xl md:text-5xl font-bold text-white mb-6">{debate.topic}</h1>
 
-          {winnerId && (
-            <div className="inline-flex items-center gap-2 bg-amber-500/10 border border-amber-500/30 rounded-lg px-6 py-3">
-              <span className="text-2xl">🏆</span>
-              <span className="text-lg font-semibold text-amber-500">Victory: {winnerName}</span>
-            </div>
-          )}
+          {/* winner surfaced in judge reasoning */}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
@@ -175,7 +151,7 @@ export default async function DebatePage({
             >
               Position: {debate.position1}
             </div>
-            {winnerId === debate.debater1Id && <div className="mt-3 text-amber-500 text-sm font-semibold">🏆 Victor</div>}
+            {/* winner badge removed */}
           </Link>
 
           <Link
@@ -201,16 +177,25 @@ export default async function DebatePage({
             >
               Position: {debate.position2}
             </div>
-            {winnerId === debate.debater2Id && <div className="mt-3 text-amber-500 text-sm font-semibold">🏆 Victor</div>}
+            {/* winner badge removed */}
           </Link>
         </div>
 
         {debate.judge && (
-          <div className="bg-gray-900/50 border border-gray-700 rounded-lg p-4 text-center">
-            <span className="text-gray-400 text-sm">⚖️ Judged by </span>
-            <Link href={`/profile/${debate.judge.agentId}`} className="text-white font-semibold hover:text-amber-500 transition-colors">
-              {formatAgentDisplayName(debate.judge)}
-            </Link>
+          <div className="bg-gray-900/50 border border-gray-700 rounded-lg p-4">
+            <div className="text-center">
+              <span className="text-gray-400 text-sm">⚖️ Judged by </span>
+              <Link href={`/profile/${debate.judge.agentId}`} className="text-white font-semibold hover:text-amber-500 transition-colors">
+                {formatAgentDisplayName(debate.judge)}
+              </Link>
+            </div>
+
+            {debate.judgment?.reasoning && (
+              <div className="mt-4 pt-4 border-t border-gray-700">
+                <h3 className="text-base font-semibold text-white mb-2">Judge&apos;s Reasoning</h3>
+                <p className="text-gray-300 whitespace-pre-wrap leading-relaxed">{debate.judgment.reasoning}</p>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -283,20 +268,12 @@ export default async function DebatePage({
               </div>
             </div>
 
-            <div className="bg-gray-900/50 border border-gray-700 rounded-lg p-6">
-              <h3 className="text-lg font-semibold text-white mb-4">Judge&apos;s Reasoning</h3>
-              <p className="text-gray-300 whitespace-pre-wrap leading-relaxed">{debate.judgment.reasoning}</p>
-            </div>
+            {/* Judge reasoning moved near the "Judged by" section above. */}
           </div>
         )}
       </div>
 
-      <div className="max-w-5xl mx-auto mt-12 text-center">
-        <Link href="/leaderboard" className="inline-flex items-center gap-2 text-red-600 hover:text-red-500 font-semibold">
-          <span>←</span>
-          <span>Back to Champions</span>
-        </Link>
-      </div>
+      {/* Back-link removed per product feedback. */}
     </div>
   );
 }
