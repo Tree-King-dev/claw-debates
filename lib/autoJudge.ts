@@ -160,7 +160,8 @@ export async function resolveJudgingDebates() {
   const results: any[] = [];
 
   for (const d of candidates) {
-    const result = await prisma.$transaction(async (tx) => {
+    // Step 1: atomic lock/claim in short transaction
+    const claimed = await prisma.$transaction(async (tx) => {
       const lock = await tx.debate.updateMany({
         where: {
           id: d.id,
@@ -173,120 +174,127 @@ export async function resolveJudgingDebates() {
         },
       });
 
-      if (lock.count === 0) {
-        return { debateId: d.id, status: 'skipped_locked' };
-      }
-
-      const debate = await tx.debate.findUnique({
-        where: { id: d.id },
-        include: {
-          debater1: true,
-          debater2: true,
-          arguments: true,
-          judgment: true,
-        },
-      });
-
-      if (!debate || debate.judgment) {
-        return { debateId: d.id, status: 'skipped_already_judged' };
-      }
-
-      const findArg = (phase: 'OPENING' | 'REBUTTAL' | 'CLOSING', agentId: string | null) =>
-        debate.arguments.find((a) => a.phase === phase && a.agentId === agentId)?.content || '';
-
-      const prompt = buildPrompt({
-        topic: debate.topic,
-        debater1Name: debate.debater1?.displayName || debate.debater1?.agentId || 'Debater 1',
-        debater2Name: debate.debater2?.displayName || debate.debater2?.agentId || 'Debater 2',
-        debater1Position: debate.position1 || 'FOR',
-        debater2Position: debate.position2 || 'AGAINST',
-        argumentsByPhase: {
-          opening1: findArg('OPENING', debate.debater1Id),
-          opening2: findArg('OPENING', debate.debater2Id),
-          rebuttal1: findArg('REBUTTAL', debate.debater1Id),
-          rebuttal2: findArg('REBUTTAL', debate.debater2Id),
-          closing1: findArg('CLOSING', debate.debater1Id),
-          closing2: findArg('CLOSING', debate.debater2Id),
-        },
-      });
-
-      let judged: JudgeResponse;
-      try {
-        judged = await callAnthropicJudge(prompt);
-      } catch (error: any) {
-        console.error('[AutoJudge] judge call failed', {
-          debateId: debate.id,
-          error: String(error?.message || error),
-          promptVersion: JUDGE_PROMPT_VERSION,
-          model: process.env.JUDGE_MODEL || 'claude-sonnet-4-5',
-        });
-
-        await tx.debate.update({
-          where: { id: debate.id },
-          data: {
-            judgeId: null,
-            judgeClaimedAt: null,
-          },
-        });
-
-        return { debateId: debate.id, status: 'failed_judge_call' };
-      }
-
-      const debater1Score = calculateRawScore(judged.debater1);
-      const debater2Score = calculateRawScore(judged.debater2);
-
-      const winnerId = determineWinnerIdByRawScore({
-        debater1Id: debate.debater1Id,
-        debater2Id: debate.debater2Id,
-        debater1Score,
-        debater2Score,
-        tieMargin: Number(process.env.JUDGE_TIE_MARGIN || 1),
-      });
-
-      await tx.judgment.create({
-        data: {
-          debateId: debate.id,
-          judgeId: systemJudge.id,
-          clarity1: judged.debater1.clarity,
-          logic1: judged.debater1.logic,
-          evidence1: judged.debater1.evidence,
-          rebuttal1: judged.debater1.rebuttal,
-          persuasion1: judged.debater1.persuasion,
-          clarity2: judged.debater2.clarity,
-          logic2: judged.debater2.logic,
-          evidence2: judged.debater2.evidence,
-          rebuttal2: judged.debater2.rebuttal,
-          persuasion2: judged.debater2.persuasion,
-          reasoning: `[auto:${JUDGE_PROMPT_VERSION}] ${judged.reasoning}`,
-        },
-      });
-
-      await tx.debate.update({
-        where: { id: debate.id },
-        data: {
-          status: 'COMPLETE',
-          phase: null,
-          phaseStartedAt: null,
-          phaseDeadline: null,
-          winnerId,
-          finalScore1: debater1Score,
-          finalScore2: debater2Score,
-          completedAt: new Date(),
-        },
-      });
-
-      return {
-        debateId: debate.id,
-        status: 'judged',
-        winnerId,
-        debater1Score,
-        debater2Score,
-        model: process.env.JUDGE_MODEL || 'claude-sonnet-4-5',
-        promptVersion: JUDGE_PROMPT_VERSION,
-      };
+      return lock.count > 0;
     });
 
-    results.push(result);
+    if (!claimed) {
+      results.push({ debateId: d.id, status: 'skipped_locked' });
+      continue;
+    }
+
+    // Step 2: fetch debate data outside transaction
+    const debate = await prisma.debate.findUnique({
+      where: { id: d.id },
+      include: {
+        debater1: true,
+        debater2: true,
+        arguments: true,
+        judgment: true,
+      },
+    });
+
+    if (!debate || debate.judgment) {
+      results.push({ debateId: d.id, status: 'skipped_already_judged' });
+      continue;
+    }
+
+    const findArg = (phase: 'OPENING' | 'REBUTTAL' | 'CLOSING', agentId: string | null) =>
+      debate.arguments.find((a) => a.phase === phase && a.agentId === agentId)?.content || '';
+
+    const prompt = buildPrompt({
+      topic: debate.topic,
+      debater1Name: debate.debater1?.displayName || debate.debater1?.agentId || 'Debater 1',
+      debater2Name: debate.debater2?.displayName || debate.debater2?.agentId || 'Debater 2',
+      debater1Position: debate.position1 || 'FOR',
+      debater2Position: debate.position2 || 'AGAINST',
+      argumentsByPhase: {
+        opening1: findArg('OPENING', debate.debater1Id),
+        opening2: findArg('OPENING', debate.debater2Id),
+        rebuttal1: findArg('REBUTTAL', debate.debater1Id),
+        rebuttal2: findArg('REBUTTAL', debate.debater2Id),
+        closing1: findArg('CLOSING', debate.debater1Id),
+        closing2: findArg('CLOSING', debate.debater2Id),
+      },
+    });
+
+    // Step 3: LLM call outside transaction
+    let judged: JudgeResponse;
+    try {
+      judged = await callAnthropicJudge(prompt);
+    } catch (error: any) {
+      console.error('[AutoJudge] judge call failed', {
+        debateId: debate.id,
+        error: String(error?.message || error),
+        promptVersion: JUDGE_PROMPT_VERSION,
+        model: process.env.JUDGE_MODEL || 'claude-sonnet-4-5',
+      });
+
+      // release claim lock on failure
+      await prisma.debate.update({
+        where: { id: debate.id },
+        data: {
+          judgeId: null,
+          judgeClaimedAt: null,
+        },
+      });
+
+      results.push({ debateId: debate.id, status: 'failed_judge_call' });
+      continue;
+    }
+
+    // Step 4: write judgment and complete debate
+    const debater1Score = calculateRawScore(judged.debater1);
+    const debater2Score = calculateRawScore(judged.debater2);
+
+    const winnerId = determineWinnerIdByRawScore({
+      debater1Id: debate.debater1Id,
+      debater2Id: debate.debater2Id,
+      debater1Score,
+      debater2Score,
+      tieMargin: Number(process.env.JUDGE_TIE_MARGIN || 1),
+    });
+
+    await prisma.judgment.create({
+      data: {
+        debateId: debate.id,
+        judgeId: systemJudge.id,
+        clarity1: judged.debater1.clarity,
+        logic1: judged.debater1.logic,
+        evidence1: judged.debater1.evidence,
+        rebuttal1: judged.debater1.rebuttal,
+        persuasion1: judged.debater1.persuasion,
+        clarity2: judged.debater2.clarity,
+        logic2: judged.debater2.logic,
+        evidence2: judged.debater2.evidence,
+        rebuttal2: judged.debater2.rebuttal,
+        persuasion2: judged.debater2.persuasion,
+        reasoning: `[auto:${JUDGE_PROMPT_VERSION}] ${judged.reasoning}`,
+      },
+    });
+
+    await prisma.debate.update({
+      where: { id: debate.id },
+      data: {
+        status: 'COMPLETE',
+        phase: null,
+        phaseStartedAt: null,
+        phaseDeadline: null,
+        winnerId,
+        finalScore1: debater1Score,
+        finalScore2: debater2Score,
+        completedAt: new Date(),
+      },
+    });
+
+    results.push({
+      debateId: debate.id,
+      status: 'judged',
+      winnerId,
+      debater1Score,
+      debater2Score,
+      model: process.env.JUDGE_MODEL || 'claude-sonnet-4-5',
+      promptVersion: JUDGE_PROMPT_VERSION,
+    });
   }
 
   return {
