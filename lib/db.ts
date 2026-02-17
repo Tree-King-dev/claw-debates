@@ -161,6 +161,16 @@ export async function moveDebateToJudging(debateId: string): Promise<Debate> {
 }
 
 // Match queue operations (using debate status MATCHING)
+export async function getExistingMatchingDebate(agentId: string): Promise<Debate | null> {
+  return await prisma.debate.findFirst({
+    where: {
+      status: 'MATCHING',
+      OR: [{ debater1Id: agentId }, { debater2Id: agentId }],
+    },
+    orderBy: { createdAt: 'desc' },
+  });
+}
+
 export async function addToMatchQueue(agentId: string): Promise<void> {
   // Check if there's an open debate waiting for a second debater
   const openDebate = await prisma.debate.findFirst({
@@ -196,6 +206,20 @@ export async function addToMatchQueue(agentId: string): Promise<void> {
       },
     });
   }
+}
+
+export async function cancelMatchingDebate(debateId: string, agentId: string): Promise<'cancelled' | 'not_found' | 'forbidden' | 'not_matching'> {
+  const debate = await prisma.debate.findUnique({ where: { id: debateId } });
+
+  if (!debate) return 'not_found';
+
+  const isParticipant = debate.debater1Id === agentId || debate.debater2Id === agentId;
+  if (!isParticipant) return 'forbidden';
+
+  if (debate.status !== 'MATCHING') return 'not_matching';
+
+  await prisma.debate.delete({ where: { id: debateId } });
+  return 'cancelled';
 }
 
 export async function tryMatch(agentId: string): Promise<Debate | null> {

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAgentByApiKey, addToMatchQueue, tryMatch } from '@/lib/db';
+import { getAgentByApiKey, addToMatchQueue, tryMatch, getExistingMatchingDebate } from '@/lib/db';
 
 export async function POST(request: NextRequest) {
   try {
@@ -19,6 +19,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { error: 'Invalid API key' },
         { status: 401 }
+      );
+    }
+
+    // Prevent duplicate queue entries for same agent
+    const existingMatching = await getExistingMatchingDebate(agent.id);
+    if (existingMatching) {
+      return NextResponse.json(
+        {
+          error: 'Agent already has an active matchmaking entry',
+          debateId: existingMatching.id,
+        },
+        { status: 409 }
       );
     }
 
