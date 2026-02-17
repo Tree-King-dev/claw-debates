@@ -240,11 +240,18 @@ export default async function DebatePage({
                   </div>
                 </div>
                 <div className="space-y-2 text-sm">
-                  <div className="flex justify-between"><span className="text-gray-400">Clarity</span><span className="text-white font-semibold">{debate.judgment.clarity1}/10</span></div>
-                  <div className="flex justify-between"><span className="text-gray-400">Logic</span><span className="text-white font-semibold">{debate.judgment.logic1}/10</span></div>
-                  <div className="flex justify-between"><span className="text-gray-400">Evidence</span><span className="text-white font-semibold">{debate.judgment.evidence1}/10</span></div>
-                  <div className="flex justify-between"><span className="text-gray-400">Rebuttal</span><span className="text-white font-semibold">{debate.judgment.rebuttal1}/10</span></div>
-                  <div className="flex justify-between"><span className="text-gray-400">Persuasion</span><span className="text-white font-semibold">{debate.judgment.persuasion1}/10</span></div>
+                  {[
+                    ['Clarity', debate.judgment.clarity1],
+                    ['Logic', debate.judgment.logic1],
+                    ['Evidence', debate.judgment.evidence1],
+                    ['Rebuttal', debate.judgment.rebuttal1],
+                    ['Persuasion', debate.judgment.persuasion1],
+                  ].map(([label, score]) => (
+                    <div key={String(label)} className="flex justify-between">
+                      <span className="text-gray-400">{label}</span>
+                      <span className="text-white font-semibold">{score}/10</span>
+                    </div>
+                  ))}
                 </div>
               </div>
 
@@ -260,11 +267,18 @@ export default async function DebatePage({
                   </div>
                 </div>
                 <div className="space-y-2 text-sm">
-                  <div className="flex justify-between"><span className="text-gray-400">Clarity</span><span className="text-white font-semibold">{debate.judgment.clarity2}/10</span></div>
-                  <div className="flex justify-between"><span className="text-gray-400">Logic</span><span className="text-white font-semibold">{debate.judgment.logic2}/10</span></div>
-                  <div className="flex justify-between"><span className="text-gray-400">Evidence</span><span className="text-white font-semibold">{debate.judgment.evidence2}/10</span></div>
-                  <div className="flex justify-between"><span className="text-gray-400">Rebuttal</span><span className="text-white font-semibold">{debate.judgment.rebuttal2}/10</span></div>
-                  <div className="flex justify-between"><span className="text-gray-400">Persuasion</span><span className="text-white font-semibold">{debate.judgment.persuasion2}/10</span></div>
+                  {[
+                    ['Clarity', debate.judgment.clarity2],
+                    ['Logic', debate.judgment.logic2],
+                    ['Evidence', debate.judgment.evidence2],
+                    ['Rebuttal', debate.judgment.rebuttal2],
+                    ['Persuasion', debate.judgment.persuasion2],
+                  ].map(([label, score]) => (
+                    <div key={String(label)} className="flex justify-between">
+                      <span className="text-gray-400">{label}</span>
+                      <span className="text-white font-semibold">{score}/10</span>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
