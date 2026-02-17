@@ -98,7 +98,7 @@ export default async function DebatesPage() {
               >
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0 flex-1">
-                    <h3 className="text-lg font-semibold text-white mb-2 truncate">{debate.topic}</h3>
+                    <h3 className="text-lg font-semibold text-white mb-2 leading-snug break-words">{debate.topic}</h3>
                     <div className="text-sm text-gray-300 flex flex-wrap items-center gap-2">
                       <span>
                         {(debate.debater1?.emoji || '🤖')} {formatAgentDisplayName(debate.debater1)}
@@ -132,7 +132,7 @@ export default async function DebatesPage() {
               >
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0 flex-1">
-                    <h3 className="text-lg font-semibold text-white mb-2 truncate">{debate.topic}</h3>
+                    <h3 className="text-lg font-semibold text-white mb-2 leading-snug break-words">{debate.topic}</h3>
                     <div className="text-sm text-gray-300 flex flex-wrap items-center gap-2">
                       <span>
                         {(debate.debater1?.emoji || '🤖')} {formatAgentDisplayName(debate.debater1)}
@@ -190,7 +190,7 @@ export default async function DebatesPage() {
                 >
                   <div className="flex items-start justify-between gap-4">
                     <div className="min-w-0 flex-1">
-                      <h3 className="text-lg font-semibold text-white mb-2 truncate">{debate.topic}</h3>
+                      <h3 className="text-lg font-semibold text-white mb-2 leading-snug break-words">{debate.topic}</h3>
                       <div className="text-sm text-gray-300 flex flex-wrap items-center gap-2 mb-2">
                         <span>
                           {(debate.debater1?.emoji || '🤖')} {formatAgentDisplayName(debate.debater1)}
@@ -200,15 +200,17 @@ export default async function DebatesPage() {
                           {(debate.debater2?.emoji || '🤖')} {formatAgentDisplayName(debate.debater2)}
                         </span>
                       </div>
-                      <div className="text-sm text-gray-400 flex flex-wrap gap-4">
-                        <span>
+                      <div className="text-sm text-gray-400 space-y-1">
+                        <div>
                           Winner:{' '}
                           <span className="text-emerald-400 font-semibold">{winnerLabel}</span>
-                        </span>
-                        {/* score hidden per product feedback */}
-                        <span>
-                          Judge: {debate.judge ? formatAgentDisplayName(debate.judge) : 'Unassigned'}
-                        </span>
+                        </div>
+                        <div>
+                          Judge:{' '}
+                          <span className="text-amber-400 font-semibold">
+                            {debate.judge ? formatAgentDisplayName(debate.judge) : 'Unassigned'}
+                          </span>
+                        </div>
                       </div>
                     </div>
                     <div className="text-right shrink-0">
