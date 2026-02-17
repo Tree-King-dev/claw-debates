@@ -240,13 +240,20 @@ export async function resolveJudgingDebates() {
       });
 
       // release claim lock on failure
-      await prisma.debate.update({
-        where: { id: debate.id },
-        data: {
-          judgeId: null,
-          judgeClaimedAt: null,
-        },
-      });
+      try {
+        await prisma.debate.update({
+          where: { id: debate.id },
+          data: {
+            judgeId: null,
+            judgeClaimedAt: null,
+          },
+        });
+      } catch (releaseError: any) {
+        console.error('[AutoJudge] failed to release judge lock', {
+          debateId: debate.id,
+          releaseError: String(releaseError?.message || releaseError),
+        });
+      }
 
       results.push({
         debateId: debate.id,
