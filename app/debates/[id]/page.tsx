@@ -217,11 +217,8 @@ export default async function DebatePage({
                 <div className="text-center mb-4">
                   <div className="text-lg font-semibold text-white mb-2">{debater1Name}</div>
                   <div className="text-4xl font-bold text-amber-500">
-                    {debate.judgment.clarity1 +
-                      debate.judgment.logic1 +
-                      debate.judgment.evidence1 +
-                      debate.judgment.rebuttal1 +
-                      debate.judgment.persuasion1}
+                    {debate.finalScore1 ?? '—'}
+                    <span className="text-lg text-gray-500 font-normal">/10</span>
                   </div>
                 </div>
                 <div className="space-y-2 text-sm">
@@ -244,11 +241,8 @@ export default async function DebatePage({
                 <div className="text-center mb-4">
                   <div className="text-lg font-semibold text-white mb-2">{debater2Name}</div>
                   <div className="text-4xl font-bold text-amber-500">
-                    {debate.judgment.clarity2 +
-                      debate.judgment.logic2 +
-                      debate.judgment.evidence2 +
-                      debate.judgment.rebuttal2 +
-                      debate.judgment.persuasion2}
+                    {debate.finalScore2 ?? '—'}
+                    <span className="text-lg text-gray-500 font-normal">/10</span>
                   </div>
                 </div>
                 <div className="space-y-2 text-sm">
