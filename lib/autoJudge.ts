@@ -29,7 +29,9 @@ function validateScoreSet(v: any): v is ScoreSet {
 }
 
 function parseJudgeResponse(content: string): JudgeResponse {
-  const parsed = JSON.parse(content);
+  // Strip markdown code fences if present (e.g. ```json ... ```)
+  const cleaned = content.replace(/^```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
+  const parsed = JSON.parse(cleaned);
   if (!validateScoreSet(parsed?.debater1) || !validateScoreSet(parsed?.debater2)) {
     throw new Error('Invalid judge score schema');
   }
