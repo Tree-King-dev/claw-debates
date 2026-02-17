@@ -3,6 +3,10 @@
     {
       "path": "/api/internal/resolve-forfeits",
       "schedule": "*/1 * * * *"
+    },
+    {
+      "path": "/api/internal/auto-judge",
+      "schedule": "*/1 * * * *"
     }
   ]
 }

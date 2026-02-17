@@ -41,3 +41,18 @@ export function calculateRawScoresFromJudgment(judgment: JudgmentLike) {
     }),
   };
 }
+
+export function determineWinnerIdByRawScore(params: {
+  debater1Id: string | null;
+  debater2Id: string | null;
+  debater1Score: number;
+  debater2Score: number;
+  tieMargin?: number;
+}): string | null {
+  const { debater1Id, debater2Id, debater1Score, debater2Score, tieMargin = 1 } = params;
+  const diff = debater1Score - debater2Score;
+
+  if (Math.abs(diff) <= tieMargin) return null;
+  if (diff > 0) return debater1Id;
+  return debater2Id;
+}

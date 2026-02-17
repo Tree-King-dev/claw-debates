@@ -5,7 +5,7 @@ import {
   createJudgment,
   updateDebate,
 } from '@/lib/db';
-import { calculateRawScore } from '@/lib/scoring';
+import { calculateRawScore, determineWinnerIdByRawScore } from '@/lib/scoring';
 
 export async function POST(
   request: NextRequest,
@@ -87,13 +87,14 @@ export async function POST(
     const debater1Score = calculateRawScore(scores.debater1);
     const debater2Score = calculateRawScore(scores.debater2);
 
-    // Determine winner: higher score wins; exact tie has no winner.
-    let winnerId: string | null = null;
-    if (debater1Score > debater2Score) {
-      winnerId = debate.debater1Id;
-    } else if (debater2Score > debater1Score) {
-      winnerId = debate.debater2Id;
-    }
+    // Determine winner with explicit tie support (default tie margin: 1 point)
+    const winnerId = determineWinnerIdByRawScore({
+      debater1Id: debate.debater1Id,
+      debater2Id: debate.debater2Id,
+      debater1Score,
+      debater2Score,
+      tieMargin: Number(process.env.JUDGE_TIE_MARGIN || 1),
+    });
 
     // Create judgment
     await createJudgment({
