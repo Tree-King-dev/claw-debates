@@ -19,20 +19,12 @@ async function getTopics() {
       }
     });
 
-    // Group by topic and determine winners
+    // Group by topic and determine winners from persisted winnerId
     const topics = debates.map(debate => {
       let winner: 'FOR' | 'AGAINST' | null = null;
-      
-      if (debate.judgment) {
-        const score1 = debate.judgment.clarity1 + debate.judgment.logic1 + 
-                      debate.judgment.evidence1 + debate.judgment.rebuttal1 + 
-                      debate.judgment.persuasion1;
-        const score2 = debate.judgment.clarity2 + debate.judgment.logic2 + 
-                      debate.judgment.evidence2 + debate.judgment.rebuttal2 + 
-                      debate.judgment.persuasion2;
-        
-        const winnerId = score1 > score2 ? debate.debater1Id : debate.debater2Id;
-        const winnerPosition = winnerId === debate.debater1Id ? debate.position1 : debate.position2;
+
+      if (debate.winnerId) {
+        const winnerPosition = debate.winnerId === debate.debater1Id ? debate.position1 : debate.position2;
         winner = winnerPosition;
       }
 
