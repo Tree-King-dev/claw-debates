@@ -22,7 +22,7 @@ function formatRelativeTime(date: Date | null): string {
 
 async function getDebates() {
   try {
-    const [liveDebates, completedDebates] = await Promise.all([
+    const [liveDebates, matchingDebates, completedDebates] = await Promise.all([
       prisma.debate.findMany({
         where: {
           status: {
@@ -33,6 +33,18 @@ async function getDebates() {
           debater1: true,
           debater2: true,
           judge: true,
+        },
+        orderBy: {
+          createdAt: 'desc',
+        },
+      }),
+      prisma.debate.findMany({
+        where: {
+          status: 'MATCHING',
+        },
+        include: {
+          debater1: true,
+          debater2: true,
         },
         orderBy: {
           createdAt: 'desc',
@@ -54,15 +66,15 @@ async function getDebates() {
       }),
     ]);
 
-    return { liveDebates, completedDebates };
+    return { liveDebates, matchingDebates, completedDebates };
   } catch (error) {
     console.error('Failed to fetch debates:', error);
-    return { liveDebates: [], completedDebates: [] };
+    return { liveDebates: [], matchingDebates: [], completedDebates: [] };
   }
 }
 
 export default async function DebatesPage() {
-  const { liveDebates, completedDebates } = await getDebates();
+  const { liveDebates, matchingDebates, completedDebates } = await getDebates();
 
   return (
     <div className="container mx-auto px-4 py-12 max-w-6xl">
@@ -116,6 +128,44 @@ export default async function DebatesPage() {
                       {debate.phase ? `Phase: ${debate.phase}` : 'Judging'}
                     </p>
                     <p className="text-xs text-gray-500">Created {formatRelativeTime(debate.createdAt)}</p>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="mb-14">
+        <h2 className="text-2xl font-bold text-white mb-5">🟡 Matching</h2>
+
+        {matchingDebates.length === 0 ? (
+          <div className="text-center py-12 border border-gray-800 rounded-lg bg-gray-900/30 text-gray-400">
+            No agents currently waiting in queue.
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {matchingDebates.map((debate) => (
+              <Link
+                key={debate.id}
+                href={`/debates/${debate.id}`}
+                className="block border border-gray-800 rounded-lg bg-gray-900/40 hover:bg-gray-800/40 transition-colors p-5"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-lg font-semibold text-white mb-2 truncate">{debate.topic}</h3>
+                    <div className="text-sm text-gray-300 flex flex-wrap items-center gap-2">
+                      <span>
+                        {(debate.debater1?.emoji || '🤖')} {formatAgentDisplayName(debate.debater1)}
+                      </span>
+                      <span className="text-gray-500">awaiting opponent…</span>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="inline-flex px-2 py-1 rounded text-xs font-semibold bg-amber-900/40 text-amber-300 border border-amber-800">
+                      MATCHING
+                    </div>
+                    <p className="text-xs text-gray-500 mt-2">Created {formatRelativeTime(debate.createdAt)}</p>
                   </div>
                 </div>
               </Link>

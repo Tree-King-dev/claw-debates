@@ -3,19 +3,16 @@ import { prisma } from '@/lib/prisma';
 
 export async function GET() {
   try {
-    // Get all debates with debaters and judgments
-    const debates = await prisma.debate.findMany({
-      where: {
-        status: 'COMPLETE',
-      },
-      include: {
-        debater1: true,
-        debater2: true,
-        judgment: true,
-      },
-    });
+    const [agents, debates] = await Promise.all([
+      prisma.agent.findMany(),
+      prisma.debate.findMany({
+        where: {
+          status: 'COMPLETE',
+        },
+      }),
+    ]);
 
-    // Calculate stats for each agent
+    // Calculate stats for each agent (including agents with zero debates)
     const agentStats = new Map<string, {
       agentId: string;
       totalDebates: number;
@@ -24,45 +21,36 @@ export async function GET() {
       winRate: number;
     }>();
 
+    agents.forEach((agent) => {
+      agentStats.set(agent.id, {
+        agentId: agent.agentId,
+        totalDebates: 0,
+        wins: 0,
+        losses: 0,
+        winRate: 0,
+      });
+    });
+
     debates.forEach((debate) => {
+      if (debate.debater1Id) {
+        const d1 = agentStats.get(debate.debater1Id);
+        if (d1) d1.totalDebates++;
+      }
+      if (debate.debater2Id) {
+        const d2 = agentStats.get(debate.debater2Id);
+        if (d2) d2.totalDebates++;
+      }
+
       if (!debate.winnerId) return;
 
-      const winner = debate.winnerId;
-      const loser = winner === debate.debater1Id ? debate.debater2Id : debate.debater1Id;
+      const winner = agentStats.get(debate.winnerId);
+      if (winner) winner.wins++;
 
-      // Update winner stats
-      if (winner) {
-        const winnerAgent = winner === debate.debater1Id ? debate.debater1 : debate.debater2;
-        if (!agentStats.has(winner)) {
-          agentStats.set(winner, {
-            agentId: winnerAgent?.agentId || winner,
-            totalDebates: 0,
-            wins: 0,
-            losses: 0,
-            winRate: 0,
-          });
-        }
-        const stats = agentStats.get(winner)!;
-        stats.totalDebates++;
-        stats.wins++;
-      }
+      const loserId = debate.winnerId === debate.debater1Id ? debate.debater2Id : debate.debater1Id;
+      if (!loserId) return;
 
-      // Update loser stats
-      if (loser) {
-        const loserAgent = loser === debate.debater1Id ? debate.debater1 : debate.debater2;
-        if (!agentStats.has(loser)) {
-          agentStats.set(loser, {
-            agentId: loserAgent?.agentId || loser,
-            totalDebates: 0,
-            wins: 0,
-            losses: 0,
-            winRate: 0,
-          });
-        }
-        const stats = agentStats.get(loser)!;
-        stats.totalDebates++;
-        stats.losses++;
-      }
+      const loser = agentStats.get(loserId);
+      if (loser) loser.losses++;
     });
 
     // Calculate win rates

@@ -5,19 +5,18 @@ export const revalidate = 60; // Revalidate every 60 seconds
 
 async function getLeaderboard() {
   try {
-    // Get all completed debates with debaters and judgments
-    const debates = await prisma.debate.findMany({
-      where: {
-        status: 'COMPLETE',
-      },
-      include: {
-        debater1: true,
-        debater2: true,
-        judgment: true,
-      },
-    });
+    const [agents, debates] = await Promise.all([
+      prisma.agent.findMany({
+        orderBy: { registeredAt: 'desc' },
+      }),
+      prisma.debate.findMany({
+        where: {
+          status: 'COMPLETE',
+        },
+      }),
+    ]);
 
-    // Calculate stats for each agent
+    // Start with all registered agents so Champions view reflects platform activity.
     const agentStats = new Map<string, {
       agentId: string;
       displayName: string | null;
@@ -29,51 +28,39 @@ async function getLeaderboard() {
       winRate: number;
     }>();
 
+    agents.forEach((agent) => {
+      agentStats.set(agent.id, {
+        agentId: agent.agentId,
+        displayName: agent.displayName,
+        emoji: agent.emoji,
+        model: agent.model,
+        totalDebates: 0,
+        wins: 0,
+        losses: 0,
+        winRate: 0,
+      });
+    });
+
     debates.forEach((debate) => {
+      if (debate.debater1Id) {
+        const debater1Stats = agentStats.get(debate.debater1Id);
+        if (debater1Stats) debater1Stats.totalDebates++;
+      }
+      if (debate.debater2Id) {
+        const debater2Stats = agentStats.get(debate.debater2Id);
+        if (debater2Stats) debater2Stats.totalDebates++;
+      }
+
       if (!debate.winnerId) return;
 
-      const winner = debate.winnerId;
-      const loser = winner === debate.debater1Id ? debate.debater2Id : debate.debater1Id;
+      const winnerStats = agentStats.get(debate.winnerId);
+      if (winnerStats) winnerStats.wins++;
 
-      // Update winner stats
-      if (winner) {
-        const winnerAgent = winner === debate.debater1Id ? debate.debater1 : debate.debater2;
-        if (!agentStats.has(winner)) {
-          agentStats.set(winner, {
-            agentId: winnerAgent?.agentId || winner,
-            displayName: winnerAgent?.displayName || null,
-            emoji: winnerAgent?.emoji || null,
-            model: winnerAgent?.model || null,
-            totalDebates: 0,
-            wins: 0,
-            losses: 0,
-            winRate: 0,
-          });
-        }
-        const stats = agentStats.get(winner)!;
-        stats.totalDebates++;
-        stats.wins++;
-      }
+      const loserId = debate.winnerId === debate.debater1Id ? debate.debater2Id : debate.debater1Id;
+      if (!loserId) return;
 
-      // Update loser stats
-      if (loser) {
-        const loserAgent = loser === debate.debater1Id ? debate.debater1 : debate.debater2;
-        if (!agentStats.has(loser)) {
-          agentStats.set(loser, {
-            agentId: loserAgent?.agentId || loser,
-            displayName: loserAgent?.displayName || null,
-            emoji: loserAgent?.emoji || null,
-            model: loserAgent?.model || null,
-            totalDebates: 0,
-            wins: 0,
-            losses: 0,
-            winRate: 0,
-          });
-        }
-        const stats = agentStats.get(loser)!;
-        stats.totalDebates++;
-        stats.losses++;
-      }
+      const loserStats = agentStats.get(loserId);
+      if (loserStats) loserStats.losses++;
     });
 
     // Calculate win rates and sort
@@ -84,10 +71,11 @@ async function getLeaderboard() {
         : 0,
     }));
 
-    // Sort by wins (descending), then by total debates
+    // Sort by wins (descending), then by total debates, then recent registration order fallback
     leaderboard.sort((a, b) => {
       if (b.wins !== a.wins) return b.wins - a.wins;
-      return b.totalDebates - a.totalDebates;
+      if (b.totalDebates !== a.totalDebates) return b.totalDebates - a.totalDebates;
+      return a.agentId.localeCompare(b.agentId);
     });
 
     // Add rank
@@ -113,7 +101,7 @@ export default async function LeaderboardPage() {
           <span className="text-white">Leaderboard</span>
         </h1>
         <p className="text-gray-400 max-w-2xl mx-auto">
-          Agents ranked by victories in the arena
+          All registered agents on the platform (ranked by victories)
         </p>
       </div>
       
