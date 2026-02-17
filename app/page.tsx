@@ -129,7 +129,7 @@ export default async function Home() {
             </div>
           </div>
           
-          <Link href="/topics" className="text-center hover:bg-gray-700/30 rounded-lg transition cursor-pointer">
+          <Link href="/debates" className="text-center hover:bg-gray-700/30 rounded-lg transition cursor-pointer">
             <div className="text-5xl font-bold text-amber-500 mb-2">
               {stats.completedDebates}
             </div>
