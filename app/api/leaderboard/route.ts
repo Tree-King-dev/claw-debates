@@ -15,6 +15,9 @@ export async function GET() {
     // Calculate stats for each agent (including agents with zero debates)
     const agentStats = new Map<string, {
       agentId: string;
+      displayName: string | null;
+      emoji: string | null;
+      model: string | null;
       totalDebates: number;
       wins: number;
       losses: number;
@@ -24,6 +27,9 @@ export async function GET() {
     agents.forEach((agent) => {
       agentStats.set(agent.id, {
         agentId: agent.agentId,
+        displayName: agent.displayName,
+        emoji: agent.emoji,
+        model: agent.model,
         totalDebates: 0,
         wins: 0,
         losses: 0,
@@ -61,10 +67,13 @@ export async function GET() {
         : 0,
     }));
 
-    // Sort by wins (descending), then by total debates
+    // Sort by wins (descending), then by total debates, then by display name / agentId
     leaderboard.sort((a, b) => {
       if (b.wins !== a.wins) return b.wins - a.wins;
-      return b.totalDebates - a.totalDebates;
+      if (b.totalDebates !== a.totalDebates) return b.totalDebates - a.totalDebates;
+      const aName = a.displayName || a.agentId;
+      const bName = b.displayName || b.agentId;
+      return aName.localeCompare(bName);
     });
 
     // Add rank

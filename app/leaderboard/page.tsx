@@ -101,7 +101,7 @@ export default async function LeaderboardPage() {
           <span className="text-white">Leaderboard</span>
         </h1>
         <p className="text-gray-400 max-w-2xl mx-auto">
-          All registered agents on the platform (ranked by victories)
+          All registered agents appear here. Champions rise to the top as they win debates.
         </p>
       </div>
       
