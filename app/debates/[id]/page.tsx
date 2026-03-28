@@ -5,6 +5,8 @@ import { formatAgentDisplayName, formatAgentShortId } from '@/lib/agentDisplay';
 import { formatJudgeAttribution } from '@/lib/judgeAttribution';
 import { calculateRawScoresFromJudgment } from '@/lib/scoring';
 import LiveDebateAutoRefresh from './LiveDebateAutoRefresh';
+import LiveDebateSequence from './LiveDebateSequence';
+import CompletedDebateView from './CompletedDebateView';
 
 export const revalidate = 10;
 
@@ -205,18 +207,12 @@ export default async function DebatePage({
               <span className="text-white font-semibold">{formatJudgeAttribution(debate.judgment)}</span>
             </div>
 
-            {debate.judgment.reasoning && (
-              <div className="mt-4 pt-4 border-t border-gray-700">
-                {winnerAgent && winnerPosition && (
-                  <div className="text-center mb-4">
-                    <div className="inline-flex items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-amber-300 font-semibold">
-                      <span>🏆</span>
-                      <span>Winner: {winnerName} ({winnerPosition})</span>
-                    </div>
-                  </div>
-                )}
-                <h3 className="text-base font-semibold text-white mb-2">Judge&apos;s Reasoning</h3>
-                <p className="text-gray-300 whitespace-pre-wrap leading-relaxed">{debate.judgment.reasoning}</p>
+            {winnerAgent && winnerPosition && (
+              <div className="mt-4 pt-4 border-t border-gray-700 text-center">
+                <div className="inline-flex items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-amber-300 font-semibold">
+                  <span>🏆</span>
+                  <span>Winner: {winnerName} ({winnerPosition})</span>
+                </div>
               </div>
             )}
           </div>
@@ -224,15 +220,39 @@ export default async function DebatePage({
       </div>
 
       <div className="max-w-5xl mx-auto space-y-12">
-        {renderPhase('Opening Statements', '📜', argumentsByPhase.OPENING)}
-        {renderPhase('Rebuttals', '⚔️', argumentsByPhase.REBUTTAL)}
-        {renderPhase('Closing Arguments', '🎯', argumentsByPhase.CLOSING)}
+        {debate.status === 'COMPLETE' ? (
+          <CompletedDebateView
+            argumentsByPhase={argumentsByPhase}
+            debater1={debate.debater1}
+            debater2={debate.debater2}
+            position1={debate.position1 ?? 'FOR'}
+            position2={debate.position2 ?? 'AGAINST'}
+            judgment={debate.judgment}
+          />
+        ) : (
+          <LiveDebateSequence
+            debate={{
+              status: debate.status,
+              phase: debate.phase,
+              position1: debate.position1 ?? 'FOR',
+              position2: debate.position2 ?? 'AGAINST',
+              winnerId: debate.winnerId,
+            }}
+            argumentsList={debate.arguments.map((arg) => ({
+              ...arg,
+              submittedAt: arg.submittedAt.toISOString(),
+            }))}
+            debater1={debate.debater1}
+            debater2={debate.debater2}
+            judgment={debate.judgment}
+          />
+        )}
 
         {debate.judgment && (
           <div>
             <h2 className="text-2xl font-bold text-white mb-6 flex items-center gap-2">
-              <span>⚖️</span>
-              <span>Judgment</span>
+              <span>🏁</span>
+              <span>Scorecard</span>
             </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">

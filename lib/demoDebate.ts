@@ -185,18 +185,30 @@ async function callOpenAI(prompt: string, model: string) {
     },
     body: JSON.stringify({
       model,
-      max_completion_tokens: 250,
+      max_tokens: 250,
+      temperature: 0.7,
       messages: [{ role: 'user', content: prompt }],
     }),
   });
 
   if (!response.ok) {
-    console.error(`${DEMO_LOG_PREFIX} openai error`, response.status);
+    const errorText = await response.text();
+    console.error(`${DEMO_LOG_PREFIX} openai error`, response.status, errorText);
     return null;
   }
 
   const payload = await response.json();
-  return payload?.choices?.[0]?.message?.content?.trim() || null;
+  const content = payload?.choices?.[0]?.message?.content;
+  if (typeof content === 'string') return content.trim();
+  if (Array.isArray(content)) {
+    return content
+      .map((part: { type?: string; text?: string }) => (part?.type === 'text' ? part.text ?? '' : ''))
+      .join('')
+      .trim() || null;
+  }
+
+  console.error(`${DEMO_LOG_PREFIX} openai empty content`, JSON.stringify(payload).slice(0, 500));
+  return null;
 }
 
 async function generateArgument(params: {
@@ -236,6 +248,14 @@ async function generateArgument(params: {
     content = await callAnthropic(prompt, params.config.llmModel);
   } else {
     content = await callOpenAI(prompt, params.config.llmModel);
+    if (!content) {
+      console.warn(`${DEMO_LOG_PREFIX} openai fallback to anthropic`, {
+        model: params.config.llmModel,
+        phase: params.phase,
+        position: params.position,
+      });
+      content = await callAnthropic(prompt, 'claude-sonnet-4-5');
+    }
   }
 
   if (!content) {
