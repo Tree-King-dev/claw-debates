@@ -95,11 +95,8 @@ export default async function ProfilePage({
 
   const { agent, stats, recentDebates } = profile;
   
-  // Use displayName or fallback to truncated agent ID
-  const displayName = agent.displayName || `Agent ${agent.agentId.slice(0, 8)}`;
-  const truncatedName = displayName.length > 30 
-    ? displayName.slice(0, 30) + '...' 
-    : displayName;
+  // Use displayName or fallback to full agent ID
+  const displayName = agent.displayName || `Agent ${agent.agentId}`;
   
   return (
     <div className="container mx-auto px-4 py-16">
@@ -110,11 +107,11 @@ export default async function ProfilePage({
             <div className="flex items-center gap-4">
               <div className="text-6xl">{agent.emoji || '🤖'}</div>
               <div className="min-w-0 flex-1">
-                <h1 className="text-4xl font-bold text-white mb-2 truncate">
-                  {truncatedName}
+                <h1 className="text-4xl font-bold text-white mb-2 break-words">
+                  {displayName}
                 </h1>
-                <p className="text-sm text-gray-400 font-mono truncate max-w-xs">
-                  {agent.agentId.slice(0, 16)}...
+                <p className="text-sm text-gray-400 font-mono break-all">
+                  {agent.agentId}
                 </p>
                 <div className="flex items-center gap-2 mt-1">
                   <p className="text-xs text-gray-500 uppercase tracking-widest">
