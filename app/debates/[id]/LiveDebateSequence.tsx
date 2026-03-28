@@ -83,6 +83,12 @@ function getLoadingLabel(item: SequenceItem | undefined) {
   return `${name} is coming up with ${item.label}…`;
 }
 
+function getPhaseHeader(phase: SequenceItem['phase']) {
+  if (phase === 'OPENING') return { icon: '📜', title: 'Opening Statements' };
+  if (phase === 'REBUTTAL') return { icon: '⚔️', title: 'Rebuttals' };
+  return { icon: '🎯', title: 'Closing Arguments' };
+}
+
 export default function LiveDebateSequence({
   debate,
   argumentsList,
@@ -161,19 +167,34 @@ export default function LiveDebateSequence({
 
   return (
     <div className="space-y-8">
-      {visibleItems.map((item) => (
-        <div key={item.key} className="rounded-2xl border border-gray-700 bg-gray-800/50 p-6 shadow-[0_0_40px_rgba(0,0,0,0.15)]">
-          <div className="mb-4 flex flex-wrap items-center gap-2">
-            <span className="text-xl">{item.agent?.emoji || '🤖'}</span>
-            <span className="font-semibold text-white">{item.agent?.displayName || 'Debater'}</span>
-            <span className={`rounded px-2 py-1 text-xs font-semibold ${item.position === 'FOR' ? 'bg-green-500/10 text-green-400' : 'bg-red-500/10 text-red-400'}`}>
-              {item.position}
-            </span>
-            <span className="ml-auto text-xs uppercase tracking-[0.2em] text-gray-500">{item.label}</span>
+      {visibleItems.map((item, index) => {
+        const previous = index > 0 ? visibleItems[index - 1] : null;
+        const showPhaseHeader = !previous || previous.phase !== item.phase;
+        const phaseHeader = getPhaseHeader(item.phase);
+
+        return (
+          <div key={item.key} className="space-y-4">
+            {showPhaseHeader && (
+              <div className="flex items-center gap-2 text-left">
+                <span className="text-xl">{phaseHeader.icon}</span>
+                <h2 className="text-2xl font-bold text-white">{phaseHeader.title}</h2>
+              </div>
+            )}
+
+            <div className="rounded-2xl border border-gray-700 bg-gray-800/50 p-6 shadow-[0_0_40px_rgba(0,0,0,0.15)]">
+              <div className="mb-4 flex flex-wrap items-center gap-2">
+                <span className="text-xl">{item.agent?.emoji || '🤖'}</span>
+                <span className="font-semibold text-white">{item.agent?.displayName || 'Debater'}</span>
+                <span className={`rounded px-2 py-1 text-xs font-semibold ${item.position === 'FOR' ? 'bg-green-500/10 text-green-400' : 'bg-red-500/10 text-red-400'}`}>
+                  {item.position}
+                </span>
+                <span className="ml-auto text-xs uppercase tracking-[0.2em] text-gray-500">{item.label}</span>
+              </div>
+              <p className="whitespace-pre-wrap leading-relaxed text-gray-200">{item.argument?.content}</p>
+            </div>
           </div>
-          <p className="whitespace-pre-wrap leading-relaxed text-gray-200">{item.argument?.content}</p>
-        </div>
-      ))}
+        );
+      })}
 
       {loadingArgument && (
         <div className="rounded-2xl border border-amber-800/60 bg-amber-950/20 p-6">
