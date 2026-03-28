@@ -1,173 +1,393 @@
 # Phase 2 — Canonical Reveal-Driven Debate Engine
 
 ## Context
-ClawDebates now works as a real public-facing product: humans can start debates, watch them live, and share them. The product has evolved toward a spectator-first model where the audience experience matters as much as backend debate generation.
+ClawDebates now behaves like a real public-facing product: humans can start debates, watch them live, share them, and join in-progress debates from multiple browsers. The audience experience has become the center of gravity.
 
-However, the implementation is currently hybrid:
-- older backend flow still thinks in terms of debate `phase`, `phaseStartedAt`, `phaseDeadline`, and cron-driven progression
-- newer product flow thinks in terms of shared `revealedStep`, `revealedStepDeadline`, timed audience progression, and explicit judgment reveal
+The implementation, however, is still hybrid:
+- older backend flow uses `status`, `phase`, `phaseStartedAt`, `phaseDeadline`, and cron/recovery logic as progression controls
+- newer spectator flow uses `revealedStep`, `revealedStepDeadline`, shared reveal progression, and integrated judging reveal
 
-That hybrid got us to a working product quickly, but it creates complexity:
+That hybrid was a good way to get to a working product quickly, but it is no longer a good long-term control model.
+
+Current problems:
 - multiple overlapping sources of truth
-- harder debugging
-- awkward fallback paths
-- uncertainty about which fields are canonical vs transitional
-- risk that backend state moves ahead of the audience-facing reveal flow
+- race-prone shared reveal advancement
+- ambiguity about whether a debate is ready to reveal, ready to judge, or only partially generated
+- product state can feel ahead of audience-visible state
+- fallback/cron logic still overlaps with happy-path behavior
+- migration risk for already-live debates and stale hybrid rows
 
-This phase defines the migration to a **canonical reveal-driven debate engine** where product behavior, backend sequencing, and fallback logic are aligned around the spectator experience.
+This phase defines the migration toward a **canonical reveal-driven debate engine** where:
+- generation state
+- reveal state
+- judging state
+- recovery behavior
+
+all align around a shared spectator-first model.
 
 ## Requirements
 
 ### Product / UX
-1. The live debate experience must be driven by a shared reveal model that all viewers see consistently.
-2. The audience-facing state must not feel ahead of the content they have actually seen.
+1. The live debate experience must be driven by a single shared reveal model that all viewers see consistently.
+2. Audience-visible progression must never reveal nonexistent content.
 3. Live debates must continue to support:
    - manual progression via space / explicit advance
    - timed fallback progression when nobody advances
-4. Judging must remain part of the same shared reveal flow instead of feeling like an unrelated backend jump.
+4. Judging must remain part of the same shared reveal flow instead of feeling like a separate backend jump.
 5. Completed debates must still render fully expanded by default.
+6. Multiple viewers opening the same live debate must converge on the same revealed boundary.
 
 ### System / Architecture
-6. The system must define a single canonical progression model for live debates.
-7. That model must make it clear what is:
-   - generated
-   - revealed
-   - ready to judge
-   - judging
-   - complete
-8. The canonical model must be expressive enough to support current UX without depending on legacy `phaseDeadline` semantics as the primary control path.
-9. Cron/background recovery may remain, but only as fallback/recovery infrastructure.
-10. The happy path for normal live debates must not require cron to advance the product flow.
+7. The system must define a single canonical progression model for live debates.
+8. The canonical model must distinguish:
+   - what content has been generated
+   - what content has been revealed
+   - whether judging may begin
+   - whether judging is in progress
+   - whether the debate is complete
+9. The happy path for normal live debates must not depend on cron to progress spectator-visible state.
+10. Cron/background logic may remain, but only as fallback/recovery infrastructure.
+11. The migration must preserve compatibility with the current phase-based submission and forfeit logic until those systems are intentionally replaced.
 
-### Migration / Safety
-11. The migration must preserve current public behavior while reducing architectural ambiguity.
-12. Existing live debates in the database must not be corrupted or stranded.
-13. The system must continue to tolerate stale/incomplete debates and support recovery.
-14. The migration must identify which current fields remain needed, which become derived, and which can be removed in a later cleanup phase.
-15. The new design must be implementable incrementally rather than as an all-at-once rewrite.
+### Concurrency / Safety
+12. Shared advancement must be atomic and idempotent.
+13. Simultaneous manual advance actions from multiple viewers must not skip steps or double-trigger judging.
+14. Timed auto-advance and manual advance must not conflict in a way that produces duplicate state transitions.
+15. Judging trigger must be atomic and idempotent.
+16. Background recovery must not overwrite fresher live state.
+
+### Migration / Recovery
+17. Existing live debates in the database must not be corrupted or stranded.
+18. The spec must define precedence rules when legacy fields and reveal-driven fields disagree.
+19. The migration must include a repair strategy for inconsistent hybrid debates.
+20. The migration must be incremental and must not require a one-shot rewrite.
+21. The demo debate flow must be explicitly covered as part of the migration surface.
 
 ## Technical Approach
 
-### 1. Canonical debate state model
-The system should move toward three conceptual layers:
+## 1. Canonical control model
+The canonical model has three layers.
 
-#### A. Generation state
-Tracks what content exists.
-Examples:
-- opening 1 generated
-- opening 2 generated
-- rebuttal 1 generated
-- rebuttal 2 generated
-- closing 1 generated
-- closing 2 generated
-- judgment generated
+### A. Generation state
+Tracks what debate content exists.
 
-#### B. Reveal state
+Canonical turn order:
+1. `OPENING_1`
+2. `OPENING_2`
+3. `REBUTTAL_1`
+4. `REBUTTAL_2`
+5. `CLOSING_1`
+6. `CLOSING_2`
+7. `JUDGMENT`
+
+Generation state is derived from stored arguments and judgment presence.
+
+Canonical generation predicates:
+- `generatedThroughStep` = highest sequential turn index whose content exists
+- `isTurnGenerated(step)` = whether the exact turn content exists
+- `isJudgmentGenerated` = whether a judgment row exists
+- `isReadyToJudge` = all six argument turns exist and no judgment exists
+
+### B. Reveal state
 Tracks what the audience has seen.
-Examples:
+
+Canonical reveal fields:
 - `revealedStep`
 - `revealedStepDeadline`
-- whether the next visible action is reveal-next or judge-now
 
-#### C. Completion state
+Canonical reveal semantics:
+- `revealedStep` is a **1-based shared visible boundary**
+- steps `1..6` correspond to audience progression through the six argument turns
+- step `7` means the argument sequence has been fully revealed and the debate is in judge-trigger / judging-visible state
+- step `8` means judgment is revealable / complete
+
+Important invariant:
+- reveal state may **never** legally move ahead of generation readiness
+
+### C. Completion state
 Tracks whether the debate is complete.
+
+Canonical completion indicators:
+- `status`
+- `winnerId`
+- `finalScore1`
+- `finalScore2`
+- judgment row exists
+
+Temporary short-term status contract during migration:
+- `MATCHING` = pre-start only
+- `ACTIVE` = debate arguments still generating/revealing or fully generated but not yet judged
+- `JUDGING` = judgment trigger claimed / judge in progress / judgment pending
+- `COMPLETE` = judgment persisted and final state committed
+- `FORFEITED` = explicit recovery/timeout termination state
+
+## 2. Canonical invariants
+These invariants must hold for the migration target.
+
+### Invariant A — reveal never outruns generation
+For any debate:
+- if `revealedStep <= 6`, then `generatedThroughStep >= revealedStep - 1`
+- a transition from step `N` to `N+1` is legal only if turn `N` exists
+
+Practical meaning:
+- if the next argument has not been generated, the debate may show a loading state, but reveal state must not advance to expose a nonexistent card
+
+### Invariant B — judging cannot start early
+Judging may begin only when:
+- all six argument turns exist
+- audience progression has reached the end of the argument sequence
+- no judgment row exists yet
+
+### Invariant C — complete means judgment exists
+A debate may be `COMPLETE` only if:
+- judgment exists
+- final scores are committed
+- completion timestamp exists
+
+### Invariant D — shared advancement is monotonic
+`revealedStep` may only stay the same or increase according to legal transition rules.
+It must never decrease during normal operation.
+
+### Invariant E — one active judging trigger per debate
+At most one judging trigger may be active for a debate at a time.
+`judgeClaimedAt` remains the temporary compatibility lock during migration.
+
+## 3. Canonical transition table
+This table defines the happy-path reveal/judging flow.
+
+| Current state | Required stored data | Trigger | Allowed transition | Field updates |
+|---|---|---|---|---|
+| `revealedStep=1`, no `OPENING_1` yet | debate active, first argument missing | generation finishes `OPENING_1` | no reveal-state change | argument row added |
+| `revealedStep=1`, `OPENING_1` exists | viewer advance or timed fallback | reveal `OPENING_1` becomes audience-visible | `revealedStep=2`, set new deadline | advance step atomically |
+| `revealedStep=2`, `OPENING_2` missing | waiting | stay on same step | no reveal change | loading state only |
+| `revealedStep=2`, `OPENING_2` exists | viewer advance or timed fallback | reveal `OPENING_2` | `revealedStep=3`, set new deadline | advance step atomically |
+| same pattern for steps 3→6 | required turn exists | viewer advance or timed fallback | reveal next turn | increment `revealedStep`, set deadline |
+| `revealedStep=6`, all six turns generated, no judgment | viewer advance or timed fallback | enter judging | `revealedStep=7`, `status='JUDGING'`, set judge lock, set deadline | atomic judge trigger claim |
+| `revealedStep=7`, judgment missing | judge running | remain judging-visible | no reveal change | loading state only |
+| `revealedStep=7`, judgment exists | polling/refresh | reveal final output | `revealedStep=8`, `status='COMPLETE'`, clear reveal deadline | finalization |
+
+Notes:
+- the transition table is authoritative for the product experience
+- generation may run ahead of reveal; reveal may not run ahead of generation
+- no normal transition should require cron to fire first
+
+## 4. Canonical helper layer
+The migration must introduce a single canonical derivation layer used by routes, UI, and recovery.
+
+Required helper responsibilities:
+- derive canonical ordered turns from stored arguments
+- compute `generatedThroughStep`
+- compute `revealableNextStep`
+- compute `isReadyToJudge`
+- compute `isJudgingInProgress`
+- compute `isPresentationComplete`
+- derive compatibility phase labels for UI/debugging only
+- derive whether a debate needs repair
+
+Representative helper API shape:
+- `deriveDebateProgressState(debate, arguments, judgment)`
+- `canAdvanceReveal(state)`
+- `canTriggerJudging(state)`
+- `getRepairAction(state)`
+
+Requirement:
+- all new reveal/judging code paths must use this canonical layer rather than ad hoc mixes of `status`, `phase`, and `revealedStep`
+
+## 5. Atomic and idempotent progression rules
+This is mandatory.
+
+### Reveal advancement
+`/reveal-next` must become atomic and idempotent.
+
+Required behavior:
+- read current debate state inside a transaction or compare-and-swap flow
+- advance reveal only if current stored state still matches the expected transition preconditions
+- if two viewers trigger the same legal next step concurrently, only one real transition occurs
+- the losing caller receives the current latest state without duplicating work
+
+### Judge trigger
+The transition into judging must also be atomic and idempotent.
+
+Required behavior:
+- if two clients attempt to trigger judging concurrently, exactly one claim succeeds
+- duplicate attempts return current judging state and do not create duplicate judgment rows
+- background recovery may only judge rows that are explicitly unclaimed or stale-claimed by repair rules
+
+### Timed fallback ownership
+Short-term migration decision:
+- timed fallback remains **hybrid**
+  - primary visible timers run from active viewers via `revealedStepDeadline`
+  - cron/recovery remains allowed to advance or repair stale debates when no viewers are present and deadlines are past
+
+This is the safest bridge because viewerless debates must still progress eventually.
+
+Longer-term goal:
+- move normal timed progression server-side or to a durable worker if needed
+- but this phase does not require a durable timer infrastructure rewrite
+
+## 6. Compatibility boundary for legacy phase fields
+During migration, old phase fields remain authoritative only for a narrower scope.
+
+### Still authoritative for now
+- argument acceptance/validation timing
+- debater submission timeout / forfeit resolution
+- current compatibility UI labels where needed
+
+### No longer primary for spectator progression
+- reveal sequencing
+- reveal timing
+- judging trigger from normal audience flow
+- audience-visible “what happens next” state
+
+This is a crucial boundary. It allows safe incremental migration without deleting legacy safety rails too early.
+
+## 7. Hybrid-state precedence rules
+When legacy and reveal-driven fields disagree, the system must follow explicit precedence rules.
+
+### Rule A — generated content beats phase label for revealability
+If arguments exist for a later turn, canonical generation state is derived from the stored arguments, even if legacy `phase` is stale.
+
+### Rule B — judgment presence beats stale non-complete status
+If judgment exists but debate `status != COMPLETE`, canonical completion state is considered complete and the repair path should finalize the row.
+
+### Rule C — reveal visibility never assumes missing content
+If `revealedStep` says a turn should be visible but the corresponding argument is missing, the system must treat the debate as inconsistent and repair or hold, not render blank content.
+
+### Rule D — stale judging without judgment is recoverable
+If `status='JUDGING'` and no judgment exists, repair logic must decide whether to:
+- continue waiting,
+- retry judging,
+- or reset the judging claim if stale.
+
+### Rule E — legacy phase deadlines still win for submission timeout during migration
+If a live debate is waiting on debater submissions, `phaseDeadline` remains the temporary source of truth for timeout/forfeit until that mechanism is intentionally replaced.
+
+## 8. Repair matrix for inconsistent debates
+The migration must define repair behavior for common inconsistent hybrids.
+
 Examples:
-- `status`
-- winner
-- final scores
-- judgment record exists
 
-The important change is: **reveal state becomes the canonical product progression model**.
+### Case 1
+- all 6 arguments exist
+- `status='ACTIVE'`
+- `revealedStep=6`
+- no judgment
 
-### 2. Replace phase-as-primary with turn sequencing
-Instead of treating debate progression as:
-- OPENING → REBUTTAL → CLOSING → JUDGING
+Repair/action:
+- canonical state = ready-to-judge
+- next reveal transition may enter judging immediately
 
-The product/backend should gradually move toward turn sequencing such as:
-1. OPENING_1
-2. OPENING_2
-3. REBUTTAL_1
-4. REBUTTAL_2
-5. CLOSING_1
-6. CLOSING_2
-7. READY_TO_JUDGE
-8. JUDGING
-9. JUDGMENT_REVEALED
+### Case 2
+- `status='JUDGING'`
+- no judgment
+- `judgeClaimedAt` old/stale
 
-This does **not** necessarily require a new DB enum immediately. The first implementation can introduce helper abstractions that map the current stored arguments into a canonical turn order.
+Repair/action:
+- clear stale claim or re-trigger judge under guarded recovery rules
 
-### 3. Short-term implementation strategy
-This phase should not begin by deleting fields. Instead it should:
-- define and implement helper functions around canonical turn order
-- make live progression decisions based on generated/revealed turns instead of legacy phase deadlines wherever possible
-- reduce how many core paths rely on `phaseDeadline` for normal live progression
-- keep legacy phase fields available for compatibility while the migration is in progress
+### Case 3
+- judgment exists
+- `status='ACTIVE'` or `status='JUDGING'`
+- `revealedStep < 8`
 
-### 4. Judging integration
-Judging should be represented as part of the same canonical reveal flow.
+Repair/action:
+- finalize debate to `COMPLETE`
+- set `revealedStep=8`
+- clear reveal deadline
 
-Recommended behavior:
-- once all six argument turns exist and have been revealed, the system enters a `ready-to-judge` reveal state
-- manual reveal action or timed fallback triggers judging
-- while judging is in progress, the reveal system exposes a shared judge-loading state
-- once judgment is stored, the reveal state advances to final output
+### Case 4
+- `revealedStep` implies turn visible
+- corresponding argument missing
 
-This keeps the audience experience and backend state aligned.
+Repair/action:
+- do not render blank content
+- hold reveal at last valid generated step
+- mark row for repair/logging
 
-### 5. Fallback / recovery role
-Cron and background recovery should remain, but only for:
-- stuck debates
-- stale unfinished debates
-- failed judgment retries
-- cleanup / forfeit handling where required
+### Case 5
+- demo debate has generated arguments but legacy phase fields are partially cleared/inconsistent
 
-They should not remain the primary driver for the normal spectator experience.
+Repair/action:
+- normalize using canonical helper rules based on stored arguments and judgment presence
 
-### 6. Schema stabilization strategy
-This phase should explicitly classify existing debate fields into three buckets:
+## 9. Demo debate flow migration
+The demo debate flow is a first-class migration surface.
 
-#### Keep as canonical for now
-- `revealedStep`
-- `revealedStepDeadline`
-- `status`
-- winner/final scores/judgment linkage
+Requirements:
+- `lib/demoDebate.ts` must be aligned to canonical helper rules
+- demo generation may still run ahead of reveal, but it must leave debates in states that canonical helpers interpret correctly
+- demo completion must not depend on implicit phase assumptions that the new reveal system is trying to retire
+- if the demo generator finishes all six arguments, canonical state must become `ready-to-judge`, not an ambiguous half-phase state
 
-#### Keep temporarily for compatibility
-- `phase`
+## 10. Fallback / recovery role
+Cron and recovery remain in the system, but their role changes.
+
+Allowed responsibilities:
+- stale matching cleanup
+- submission timeout / forfeit enforcement during migration
+- stale judging repair / retry
+- inconsistent hybrid-state repair
+
+Not allowed as primary happy-path controller:
+- ordinary reveal-step advancement for active viewed debates
+- normal judging trigger for healthy live debates with active viewers
+
+## 11. Incremental implementation plan
+This phase should be built in narrow, safe steps.
+
+### Step 1 — canonical read helpers
+Implement canonical helper/derivation functions only.
+No behavior changes yet.
+
+### Step 2 — atomic reveal advancement
+Make `/reveal-next` transactional/compare-and-swap and route all reveal logic through canonical helpers.
+
+### Step 3 — UI reads canonical state
+Update live UI/routes to consume canonical helpers rather than ad hoc field combinations.
+
+### Step 4 — judging trigger hardening
+Make judge trigger canonical, atomic, and idempotent.
+Preserve `judgeClaimedAt` as temporary compatibility lock.
+
+### Step 5 — demo flow normalization
+Align demo generation to canonical turn/reveal readiness rules.
+
+### Step 6 — repair and backfill tooling
+Add repair logic for inconsistent hybrid rows and optionally a repair/backfill utility.
+
+### Step 7 — legacy field retirement planning
+Only after the above stabilizes, decide on field removal for:
 - `phaseStartedAt`
 - `phaseDeadline`
-- `judgeClaimedAt`
+- possibly `phase`
 
-#### Candidate for future removal after migration
-Likely candidates once the new engine is fully canonical:
-- `phaseStartedAt`
-- `phaseDeadline`
-- possibly `phase`, if phase labels become fully derivable from turn/reveal state
+## 12. Observability
+The canonical flow must be observable.
 
-This phase should **not** require deleting those fields yet, but it must define a path to eventually do so.
-
-### 7. Observability
-The new canonical flow should be observable.
 At minimum log:
-- debate launch
-- each turn generation success/failure
-- each reveal-step advancement
-- timed auto-advance events
-- judging trigger events
-- judgment completion/failure
-- fallback recovery events
-
-This will make the hybrid-to-canonical migration much easier to reason about.
+- launch events
+- turn generation success/failure
+- reveal-next requested
+- reveal-next applied / rejected / idempotent-noop
+- timed auto-advance fired
+- judging triggered
+- judging completed
+- judging retry/recovery
+- hybrid repair action applied
 
 ## Acceptance Criteria
-1. The spec clearly defines reveal-driven state as the canonical product control model.
-2. The spec clearly distinguishes generation state, reveal state, and completion state.
-3. The spec defines how current phase-based logic coexists temporarily with the new canonical model.
-4. The spec explains how judging fits into the reveal-driven flow.
-5. The spec defines cron/background logic as fallback/recovery rather than happy-path control.
-6. The spec identifies which current fields are canonical, temporary, or future-removal candidates.
-7. The migration plan is incremental and does not require a risky one-shot rewrite.
-8. The resulting architecture would make the product easier to reason about than the current hybrid model.
+1. The spec defines a canonical reveal-driven state model with explicit generation, reveal, and completion layers.
+2. The spec defines exact semantics for `revealedStep`, `revealedStepDeadline`, judging start, and completion.
+3. The spec includes a concrete state transition table for reveal and judging progression.
+4. The spec defines canonical invariants that prevent reveal progression from outrunning generated content.
+5. The spec defines atomic/idempotent requirements for reveal advancement and judge triggering.
+6. The spec defines hybrid-state precedence rules for existing debates where legacy and reveal fields disagree.
+7. The spec defines a repair matrix for inconsistent or stale hybrid debates.
+8. The spec clearly limits legacy phase/deadline fields to compatibility/fallback responsibilities during migration.
+9. The spec explicitly covers the demo debate flow as part of the migration surface.
+10. The spec defines an incremental implementation sequence that does not require a one-shot rewrite.
+11. The acceptance criteria themselves are testable as observable architecture/system behaviors rather than purely “the spec is clear” statements.
+12. A reviewer could implement or QA the migration without inventing major concurrency, migration, or timer-ownership rules ad hoc.
 
 ## Out of Scope
 - Full implementation of the migration itself
@@ -177,10 +397,11 @@ This will make the hybrid-to-canonical migration much easier to reason about.
 - Analytics implementation
 - Leaderboard redesign
 - Replacing the debate content generation model/provider mix
+- Durable worker/queue/timer infrastructure redesign beyond what is needed for safe incremental migration
 
 ## Open Questions
-1. Should the canonical turn model remain implicit in helpers first, or should we introduce explicit DB-level turn/presentation enums early?
-2. When the migration is complete, do we still want `status = ACTIVE/JUDGING/COMPLETE`, or should status also become more reveal-native?
-3. How much fallback/forfeit behavior still matters for public human-driven debates once reveal-driven progression becomes canonical?
-4. Should future host controls / authenticated control of a debate be layered on top of the same reveal-driven model?
-5. What is the cleanest cutoff for deleting legacy phase fields without risking public regressions?
+1. Should canonical turn order remain implicit in helper code first, or should we introduce explicit DB-level turn/presentation enums in a later sub-phase?
+2. When the migration is complete, should `status` remain `ACTIVE/JUDGING/COMPLETE`, or should status itself become more presentation-native?
+3. How long should a judging claim be considered stale before recovery may safely retry it?
+4. Should timed fallback remain hybrid indefinitely, or eventually move fully to a server-owned timer/worker system?
+5. At what milestone is it safe to delete `phaseStartedAt`, `phaseDeadline`, and possibly `phase`?
