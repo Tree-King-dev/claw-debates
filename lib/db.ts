@@ -2,6 +2,7 @@
 import { prisma } from './prisma';
 import { randomBytes } from 'crypto';
 import { computeDeadlineFromNow, PHASE_DURATIONS_SECONDS, JUDGING_DURATION_SECONDS } from './debateTiming';
+import { buildRevealDeadline } from './debateProgress';
 import type { Agent, Debate, Argument, Judgment, ModelType } from '@prisma/client';
 
 export type { Agent, Debate, Argument, Judgment };
@@ -183,7 +184,8 @@ export async function moveDebateToJudging(debateId: string): Promise<Debate> {
       phaseStartedAt: new Date(),
       phaseDeadline: computeDeadlineFromNow(JUDGING_DURATION_SECONDS),
       judgeClaimedAt: null,
-      revealedStepDeadline: computeDeadlineFromNow(60),
+      revealedStep: 7,
+      revealedStepDeadline: buildRevealDeadline(),
     },
   });
 }

@@ -1,11 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { judgeDebateNow } from '@/lib/autoJudge';
+import { buildRevealDeadline, deriveDebateProgressState } from '@/lib/debateProgress';
 
 export const runtime = 'nodejs';
 
-function addSeconds(seconds: number) {
-  return new Date(Date.now() + seconds * 1000);
+async function getDebateSnapshot(id: string) {
+  return prisma.debate.findUnique({
+    where: { id },
+    include: {
+      arguments: true,
+      judgment: true,
+    },
+  });
 }
 
 export async function POST(
@@ -14,74 +21,163 @@ export async function POST(
 ) {
   try {
     const { id } = await params;
-    const debate = await prisma.debate.findUnique({
-      where: { id },
-      include: {
-        arguments: true,
-        judgment: true,
-      },
+
+    const outcome = await prisma.$transaction(async (tx) => {
+      const debate = await tx.debate.findUnique({
+        where: { id },
+        include: {
+          arguments: true,
+          judgment: true,
+        },
+      });
+
+      if (!debate) {
+        return { kind: 'not_found' as const };
+      }
+
+      const progress = deriveDebateProgressState({
+        debate,
+        argumentsList: debate.arguments,
+        judgment: debate.judgment,
+      });
+
+      if (progress.isPresentationComplete) {
+        return {
+          kind: 'complete' as const,
+          debate: {
+            revealedStep: 8,
+            revealedStepDeadline: null,
+          },
+        };
+      }
+
+      if (progress.canAdvanceReveal && progress.revealableNextStep) {
+        const nextRevealStep = progress.revealableNextStep + 1;
+        const nextDeadline = buildRevealDeadline();
+        const update = await tx.debate.updateMany({
+          where: {
+            id: debate.id,
+            status: debate.status,
+            revealedStep: progress.storedRevealStep,
+          },
+          data: {
+            revealedStep: nextRevealStep,
+            revealedStepDeadline: nextDeadline,
+          },
+        });
+
+        if (update.count > 0) {
+          return {
+            kind: 'revealed' as const,
+            debate: {
+              revealedStep: nextRevealStep,
+              revealedStepDeadline: nextDeadline,
+            },
+          };
+        }
+
+        return { kind: 'raced' as const };
+      }
+
+      if (progress.canTriggerJudging) {
+        const nextDeadline = buildRevealDeadline();
+        const claimedAt = new Date();
+        const update = await tx.debate.updateMany({
+          where: {
+            id: debate.id,
+            status: 'ACTIVE',
+            revealedStep: progress.storedRevealStep,
+            OR: [
+              { judgeClaimedAt: null },
+              { judgeClaimedAt: { lt: new Date(Date.now() - 10 * 60 * 1000) } },
+            ],
+          },
+          data: {
+            revealedStep: 7,
+            status: 'JUDGING',
+            judgeClaimedAt: claimedAt,
+            revealedStepDeadline: nextDeadline,
+          },
+        });
+
+        if (update.count > 0) {
+          return {
+            kind: 'judging_triggered' as const,
+            debate: {
+              revealedStep: 7,
+              revealedStepDeadline: nextDeadline,
+              judgeClaimedAt: claimedAt,
+            },
+          };
+        }
+
+        return { kind: 'raced' as const };
+      }
+
+      return {
+        kind: 'noop' as const,
+        debate: {
+          revealedStep: progress.canonicalRevealStep,
+          revealedStepDeadline: debate.revealedStepDeadline,
+          judging: progress.isJudgingInProgress,
+          waitingOnGeneration: progress.waitingOnGeneration,
+          repairAction: progress.repairAction,
+        },
+      };
     });
 
-    if (!debate) {
+    if (outcome.kind === 'not_found') {
       return NextResponse.json({ error: 'Debate not found' }, { status: 404 });
     }
 
-    if (debate.status === 'COMPLETE') {
-      return NextResponse.json({ revealedStep: debate.revealedStep, complete: true });
-    }
+    if (outcome.kind === 'judging_triggered') {
+      void judgeDebateNow(id).catch((error) => {
+        console.error('Judge-now error:', error);
+        void prisma.debate.updateMany({
+          where: {
+            id,
+            status: 'JUDGING',
+            judgment: { is: null },
+          },
+          data: {
+            judgeClaimedAt: null,
+          },
+        }).catch(() => {});
+      });
 
-    const now = new Date();
-    const nextDeadline = addSeconds(60);
-
-    if (debate.status === 'JUDGING') {
       return NextResponse.json({
-        revealedStep: debate.revealedStep,
-        judging: true,
-      });
-    }
-
-    const currentStep = debate.revealedStep ?? 1;
-
-    if (currentStep < 6) {
-      const updated = await prisma.debate.update({
-        where: { id },
-        data: {
-          revealedStep: currentStep + 1,
-          revealedStepDeadline: nextDeadline,
-        },
-        select: {
-          revealedStep: true,
-          revealedStepDeadline: true,
-        },
-      });
-
-      return NextResponse.json(updated);
-    }
-
-    await prisma.debate.update({
-      where: { id },
-      data: {
         revealedStep: 7,
-        status: 'JUDGING',
-        judgeClaimedAt: new Date(),
-        revealedStepDeadline: nextDeadline,
-      },
-    });
+        judging: true,
+        revealedStepDeadline: outcome.debate.revealedStepDeadline,
+      });
+    }
 
-    void judgeDebateNow(id).catch((error) => {
-      console.error('Judge-now error:', error);
-      void prisma.debate.update({
-        where: { id },
-        data: {
-          judgeClaimedAt: null,
-        },
-      }).catch(() => {});
+    if (outcome.kind === 'complete') {
+      return NextResponse.json({ revealedStep: 8, complete: true });
+    }
+
+    if (outcome.kind === 'revealed') {
+      return NextResponse.json(outcome.debate);
+    }
+
+    const latest = await getDebateSnapshot(id);
+    if (!latest) {
+      return NextResponse.json({ error: 'Debate not found' }, { status: 404 });
+    }
+
+    const progress = deriveDebateProgressState({
+      debate: latest,
+      argumentsList: latest.arguments,
+      judgment: latest.judgment,
     });
 
     return NextResponse.json({
-      revealedStep: 7,
-      judging: true,
-      revealedStepDeadline: nextDeadline,
+      revealedStep: progress.canonicalRevealStep,
+      revealedStepDeadline: latest.revealedStepDeadline,
+      judging: progress.isJudgingInProgress,
+      complete: progress.isPresentationComplete,
+      waitingOnGeneration: progress.waitingOnGeneration,
+      repairAction: progress.repairAction,
     });
   } catch (error) {
     console.error('Reveal next error:', error);

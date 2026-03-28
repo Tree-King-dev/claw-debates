@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { unstable_cache } from 'next/cache';
 import { prisma } from '@/lib/prisma';
+import { deriveDebateProgressState } from '@/lib/debateProgress';
 
 export const runtime = 'nodejs';
 
@@ -17,10 +18,18 @@ const getDebatesFeedBase = unstable_cache(
         winnerId: true,
         debater1Id: true,
         debater2Id: true,
-        createdAt: true,
+        revealedStep: true,
+        revealedStepDeadline: true,
+        judgeClaimedAt: true,
+        finalScore1: true,
+        finalScore2: true,
         completedAt: true,
+        phaseDeadline: true,
+        phaseStartedAt: true,
+        createdAt: true,
         debater1: {
           select: {
+            id: true,
             agentId: true,
             displayName: true,
             emoji: true,
@@ -28,9 +37,19 @@ const getDebatesFeedBase = unstable_cache(
         },
         debater2: {
           select: {
+            id: true,
             agentId: true,
             displayName: true,
             emoji: true,
+          },
+        },
+        arguments: {
+          select: {
+            id: true,
+            agentId: true,
+            phase: true,
+            content: true,
+            submittedAt: true,
           },
         },
         judgment: {
@@ -39,6 +58,7 @@ const getDebatesFeedBase = unstable_cache(
             judgeLabel: true,
             judgeModel: true,
             synopsis: true,
+            reasoning: true,
           },
         },
       },
@@ -58,10 +78,25 @@ export async function GET(request: NextRequest) {
     const completedSkip = (page - 1) * COMPLETED_PAGE_SIZE;
     const allDebates = await getDebatesFeedBase();
 
-    const liveDebates = allDebates.filter((debate) => debate.status === 'ACTIVE').slice(0, 10);
-    const judgingDebates = allDebates.filter((debate) => debate.status === 'JUDGING').slice(0, 10);
-    const matchingDebates = allDebates.filter((debate) => debate.status === 'MATCHING').slice(0, 10);
-    const completedAll = allDebates.filter((debate) => debate.status === 'COMPLETE');
+    const normalized = allDebates.map((debate) => {
+      const progress = deriveDebateProgressState({
+        debate,
+        argumentsList: debate.arguments,
+        judgment: debate.judgment,
+      });
+
+      return {
+        ...debate,
+        phase: progress.compatibilityPhaseLabel,
+        status: progress.isPresentationComplete ? 'COMPLETE' : progress.isJudgingInProgress || progress.canTriggerJudging ? 'JUDGING' : debate.status,
+        revealedStep: progress.canonicalRevealStep,
+      };
+    });
+
+    const liveDebates = normalized.filter((debate) => debate.status === 'ACTIVE').slice(0, 10);
+    const judgingDebates = normalized.filter((debate) => debate.status === 'JUDGING').slice(0, 10);
+    const matchingDebates = normalized.filter((debate) => debate.status === 'MATCHING').slice(0, 10);
+    const completedAll = normalized.filter((debate) => debate.status === 'COMPLETE');
     const completedDebates = completedAll.slice(completedSkip, completedSkip + COMPLETED_PAGE_SIZE);
     const completedCount = completedAll.length;
     const totalPages = Math.max(1, Math.ceil(completedCount / COMPLETED_PAGE_SIZE));

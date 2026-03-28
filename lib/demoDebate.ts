@@ -6,7 +6,6 @@ import {
   createDebate,
   generateApiKey,
   generateId,
-  moveDebateToJudging,
 } from '@/lib/db';
 
 const HOUSE_AGENT_TEMPLATES = [
@@ -324,9 +323,11 @@ async function submitPhaseArguments(context: LaunchContext, phase: ArgumentPhase
   await prisma.debate.update({
     where: { id: context.debateId },
     data: {
+      status: 'ACTIVE',
       phase: null,
       phaseStartedAt: null,
       phaseDeadline: null,
+      judgeClaimedAt: null,
     },
   });
   return {};

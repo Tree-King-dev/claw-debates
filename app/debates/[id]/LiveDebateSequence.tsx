@@ -30,6 +30,9 @@ type DebateLite = {
   winnerId?: string | null;
   revealedStep: number;
   revealedStepDeadline: string | null;
+  waitingOnGeneration?: boolean;
+  canTriggerJudging?: boolean;
+  compatibilityPhaseLabel?: string | null;
 };
 
 type SequenceItem = {
@@ -77,7 +80,8 @@ function buildSequence(params: {
   });
 }
 
-function getLoadingLabel(item: SequenceItem | undefined) {
+function getLoadingLabel(item: SequenceItem | undefined, isJudging = false) {
+  if (isJudging) return 'Judge is reviewing the debate…';
   if (!item) return 'Preparing the next turn…';
   const name = item.agent?.displayName || 'Next debater';
   return `${name} is coming up with ${item.label}…`;
@@ -118,13 +122,13 @@ export default function LiveDebateSequence({
   );
 
   const revealedStep = Math.max(1, debate.revealedStep ?? 1);
-  const visibleItems = sequence.slice(0, Math.min(revealedStep, sequence.length)).filter((item) => item.argument);
-  const allArgumentsRevealed = revealedStep > sequence.length;
-  const nextItem = sequence[Math.min(revealedStep - 1, sequence.length - 1)];
-  const loadingArgument = !allArgumentsRevealed && Boolean(nextItem) && !nextItem?.argument;
+  const visibleItems = sequence.slice(0, Math.max(0, Math.min(revealedStep - 1, sequence.length))).filter((item) => item.argument);
+  const allArgumentsRevealed = visibleItems.length >= sequence.length;
+  const nextItem = sequence[Math.min(Math.max(revealedStep - 1, 0), sequence.length - 1)];
+  const loadingArgument = !allArgumentsRevealed && (debate.waitingOnGeneration ?? Boolean(nextItem && !nextItem.argument));
   const judgingInProgress = debate.status === 'JUDGING' && !judgment;
   const showJudgment = Boolean(judgment && debate.status === 'COMPLETE');
-  const canPromptForJudge = allArgumentsRevealed && debate.status === 'ACTIVE' && !judgment;
+  const canPromptForJudge = Boolean(debate.canTriggerJudging) && debate.status === 'ACTIVE' && !judgment;
   const showPrompt = !loadingArgument && !judgingInProgress && ((!allArgumentsRevealed && Boolean(nextItem?.argument)) || canPromptForJudge);
 
   async function revealNext() {
@@ -214,7 +218,7 @@ export default function LiveDebateSequence({
         <div className="rounded-2xl border border-amber-800/60 bg-amber-950/20 p-6">
           <div className="mb-3 flex items-center gap-3 text-amber-300">
             <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-amber-400" />
-            <span className="text-sm font-medium">Judge is reviewing the debate…</span>
+            <span className="text-sm font-medium">{getLoadingLabel(undefined, true)}</span>
           </div>
           <div className="space-y-3">
             <div className="h-4 w-2/3 animate-pulse rounded bg-amber-200/10" />

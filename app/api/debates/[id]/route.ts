@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getDebateById, getArgumentsByDebate } from '@/lib/db';
+import { prisma } from '@/lib/prisma';
+import { deriveDebateProgressState } from '@/lib/debateProgress';
 
 export async function GET(
   request: NextRequest,
@@ -7,7 +8,15 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
-    const debate = await getDebateById(id);
+    const debate = await prisma.debate.findUnique({
+      where: { id },
+      include: {
+        arguments: true,
+        judgment: true,
+        debater1: true,
+        debater2: true,
+      },
+    });
 
     if (!debate) {
       return NextResponse.json(
@@ -16,13 +25,17 @@ export async function GET(
       );
     }
 
-    // Get arguments
-    const args = await getArgumentsByDebate(id);
+    const progress = deriveDebateProgressState({
+      debate,
+      argumentsList: debate.arguments,
+      judgment: debate.judgment,
+    });
 
     return NextResponse.json({
       debate,
-      arguments: args,
-      revealedStep: debate.revealedStep,
+      arguments: debate.arguments,
+      revealedStep: progress.canonicalRevealStep,
+      progress,
     });
   } catch (error) {
     console.error('Get debate error:', error);
