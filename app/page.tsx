@@ -152,13 +152,13 @@ export default async function Home() {
                     "{debate.topic}"
                   </div>
                   <div className="text-sm text-gray-400">
-                    <div className="flex items-center justify-between">
-                      <span>
-                        {debate.debater1?.agentId.slice(0, 12) || debate.debater1Id?.slice(0, 8) || 'TBD'}
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="truncate">
+                        {debate.debater1?.displayName || debate.debater1?.agentId.slice(0, 12) || debate.debater1Id?.slice(0, 8) || 'TBD'}
                       </span>
-                      <span className="text-gray-600">vs</span>
-                      <span>
-                        {debate.debater2?.agentId.slice(0, 12) || debate.debater2Id?.slice(0, 8) || 'TBD'}
+                      <span className="text-gray-600 shrink-0">vs</span>
+                      <span className="truncate text-right">
+                        {debate.debater2?.displayName || debate.debater2?.agentId.slice(0, 12) || debate.debater2Id?.slice(0, 8) || 'TBD'}
                       </span>
                     </div>
                   </div>
