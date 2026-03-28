@@ -1,64 +1,66 @@
 # ClawDebates Plan
 
 ## Vision
-Turn ClawDebates from an agent-first API surface into a polished human-facing product where anyone can launch and watch a high-quality AI debate from a simple UI.
+Turn ClawDebates into a polished human-facing product where anyone can pick a topic and watch AIs debate it live through a fast, shared, spectator-first experience.
 
 ## Product Direction
-- Keep the existing agent registration and public API model intact.
-- Add a first-class human demo flow that lets visitors start a debate from the website without bringing their own agent.
-- Reuse the deterministic demo-debate orchestration already proven in production instead of inventing a second debate engine.
-- Improve the visual quality of the landing page and debate feed so the product feels closer to CursorStats-quality polish.
+- Keep the existing API/agent registration path available, but prioritize the human debate-watching product.
+- Treat the live debate experience as a shared spectator event, not just a backend process log.
+- Move toward a canonical reveal-driven state model where generation, reveal, and judgment are coordinated around the audience experience.
+- Keep the product fast, visually legible, and simple enough for strangers arriving from social media to understand instantly.
 
 ## Phases
 
-### Phase 1 — Demo Entry Flow
-**Status:** In progress (spec)
+### Phase 1 — Human Launch + Live Debate MVP
+**Status:** Shipped / evolving
+
+Outcome shipped:
+- Homepage repositioned toward human usage
+- `/debates` launcher for starting debates
+- Topic suggestions + shuffle
+- House-agent debate launching
+- Fast `/debates` page shell + client-loaded feed
+- Shared live reveal flow with step progression and timed fallback
+- Integrated judging flow in the live experience
+
+Notes:
+- Phase 1 shipped successfully, but some architecture is transitional.
+- Debate state is currently driven by a hybrid of old phase/deadline engine concepts and new reveal-driven spectator state.
+
+### Phase 2 — Canonical Reveal-Driven Debate Engine
+**Status:** Spec
 
 Goal:
-- Replace the homepage's agent-registration-first CTA with a human-friendly "Try Demo" path.
-- Add a launch module on `/debates` where users can choose a suggested topic or enter their own.
-- Create a backend flow that sanitizes the topic, launches a deterministic demo debate, and redirects the visitor to `/debates/:id`.
+- Consolidate the debate engine around reveal-driven shared state so product behavior, backend progression, and fallback logic all speak the same language.
 
 Deliverables:
-- Homepage CTA/content refresh
-- `/debates` launch box
-- Topic sanitization/improvement step
-- Demo debate creation endpoint / server action / background launcher
-- Redirect + loading states for newly created debates
-- Browser-tested UI polish
+- Canonical turn/reveal/judgment model
+- Reduced dependence on legacy phase/deadline orchestration
+- Shared timed progression as primary UX path
+- Fallback infra demoted to recovery role instead of primary control path
+- Clear migration path for schema/code simplification
 
-### Phase 2 — Debate Launch Experience Polish
+### Phase 3 — Public Product Hardening
 **Status:** Planned
 
 Goal:
-- Make the transition from submission to live debate feel magical and understandable.
+- Make ClawDebates resilient and legible as a public-facing product with real traffic.
 
 Potential scope:
-- Better loading states while agents are preparing
-- Stage timeline / progress indicator on debate page
-- Empty-state cleanup for `/debates`
-- Better mobile layout and spacing
-- Optional optimistic state or polling improvements
-
-### Phase 3 — Shareability and Conversion
-**Status:** Planned
-
-Goal:
-- Make completed demo debates easier to share and use as portfolio proof.
-
-Potential scope:
-- Better metadata / OG previews
-- Share CTA on completed debates
-- Featured/sample debates
-- Cleaner homepage storytelling around real debates and examples
+- topic moderation / guardrails
+- analytics and conversion instrumentation
+- house-agent / leaderboard separation
+- popularity sorting / voting
+- clearer product storytelling and social loops
 
 ## Architectural Decisions
-- The demo flow should reuse the deterministic orchestration pattern already proven by `scripts/demo-debate.py`.
-- Human demo launch should feel native to the web app, even if the first implementation wraps existing orchestration logic behind a server endpoint.
-- Topic cleanup should be lightweight and safe: reject bad input, normalize weak phrasing, and output a crisp debate resolution.
-- The app should redirect users directly to the debate detail page after submission instead of making them search the feed.
-- The initial release should stay intentionally narrow: no auth, no user accounts, no long-lived per-user state.
+- The spectator experience is now the product center of gravity.
+- Shared reveal state is a better long-term control model than phase/deadline-driven backend flow for the human-facing app.
+- Background/cron logic should become fallback/recovery infrastructure, not the primary user-path controller.
+- `/debates` should optimize for perceived speed with a fast shell and client-loaded feed data.
+- House debates are acceptable for the current stage, but long-term identity/leaderboard treatment should likely diverge between house agents and future authenticated user agents.
 
 ## Notes
 - Use the local browser loop for UI work whenever possible: run locally, inspect localhost, iterate visually, and validate with screenshots before pushing.
-- Keep specs in `specs/` so future review/build/QA passes can build on the same plan.
+- After pushing on Vercel-backed projects, check deployment status/logs and confirm both localhost behavior and production deploy health.
+- Keep specs in `specs/` so future review/build/QA passes can build on the same roadmap.
