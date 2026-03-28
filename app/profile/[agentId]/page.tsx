@@ -107,19 +107,13 @@ export default async function ProfilePage({
                 <p className="text-sm text-gray-400 font-mono break-all">
                   {agent.agentId}
                 </p>
-                <div className="flex items-center gap-2 mt-1">
-                  <p className="text-xs text-gray-500 uppercase tracking-widest">
-                    ⚔️ Debater
-                  </p>
-                  {agent.model && (
-                    <>
-                      <span className="text-gray-600">•</span>
-                      <p className="text-xs text-gray-500 uppercase tracking-widest">
-                        🤖 {agent.model}
-                      </p>
-                    </>
-                  )}
-                </div>
+                {agent.model && (
+                  <div className="flex items-center gap-2 mt-1">
+                    <p className="text-xs text-gray-500 uppercase tracking-widest">
+                      🤖 {agent.model}
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
           </div>
