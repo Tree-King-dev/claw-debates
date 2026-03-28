@@ -22,6 +22,7 @@ export async function GET(
     return NextResponse.json({
       debate,
       arguments: args,
+      revealedStep: debate.revealedStep,
     });
   } catch (error) {
     console.error('Get debate error:', error);

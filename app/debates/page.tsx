@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { formatAgentDisplayName } from '@/lib/agentDisplay';
 import { formatJudgeAttribution } from '@/lib/judgeAttribution';
 import { resolveSynopsis } from '@/lib/synopsis';
+import { generateTopicSuggestions } from '@/lib/topicSuggestions';
 import DemoDebateLauncher from './DemoDebateLauncher';
 
 export const revalidate = 5;
@@ -109,7 +110,11 @@ export default async function DebatesPage({
 }) {
   const params = (await searchParams) ?? {};
   const currentPage = Math.max(1, Number(params.page ?? '1') || 1);
-  const { liveDebates, judgingDebates, matchingDebates, completedDebates, completedCount } = await getDebates(currentPage);
+  const [debatesData, initialSuggestions] = await Promise.all([
+    getDebates(currentPage),
+    generateTopicSuggestions(),
+  ]);
+  const { liveDebates, judgingDebates, matchingDebates, completedDebates, completedCount } = debatesData;
   const totalPages = Math.max(1, Math.ceil(completedCount / COMPLETED_PAGE_SIZE));
 
   return (
@@ -124,7 +129,7 @@ export default async function DebatesPage({
         </p>
       </div>
 
-      <DemoDebateLauncher />
+      <DemoDebateLauncher initialSuggestions={initialSuggestions} />
 
       {matchingDebates.length > 0 && (
         <section className="mb-14">

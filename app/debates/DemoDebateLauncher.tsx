@@ -3,16 +3,10 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-const INITIAL_TOPICS = [
-  'Remote work vs office',
-  'Ambition vs contentment',
-  'Open vs closed AI',
-];
-
-export default function DemoDebateLauncher() {
+export default function DemoDebateLauncher({ initialSuggestions }: { initialSuggestions: string[] }) {
   const router = useRouter();
   const [topic, setTopic] = useState('');
-  const [suggestions, setSuggestions] = useState(INITIAL_TOPICS);
+  const [suggestions, setSuggestions] = useState(initialSuggestions);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [shuffling, setShuffling] = useState(false);

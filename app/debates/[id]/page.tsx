@@ -232,11 +232,13 @@ export default async function DebatePage({
         ) : (
           <LiveDebateSequence
             debate={{
+              id: debate.id,
               status: debate.status,
               phase: debate.phase,
               position1: debate.position1 ?? 'FOR',
               position2: debate.position2 ?? 'AGAINST',
               winnerId: debate.winnerId,
+              revealedStep: debate.revealedStep ?? 1,
             }}
             argumentsList={debate.arguments.map((arg) => ({
               ...arg,

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 type AgentLite = {
   id?: string | null;
@@ -21,11 +22,13 @@ type JudgmentLite = {
 };
 
 type DebateLite = {
+  id: string;
   status: string;
   phase: string | null;
   position1: string;
   position2: string;
   winnerId?: string | null;
+  revealedStep: number;
 };
 
 type SequenceItem = {
@@ -55,7 +58,7 @@ function buildSequence(params: {
     return [
       {
         key: `${phase}-1`,
-        label: phase === 'OPENING' ? 'Opening statement' : phase === 'REBUTTAL' ? 'Rebuttal' : 'Closing argument',
+        label: phase === 'OPENING' ? 'opening statement' : phase === 'REBUTTAL' ? 'rebuttal' : 'closing argument',
         agent: debater1,
         position: position1,
         argument: first,
@@ -63,7 +66,7 @@ function buildSequence(params: {
       },
       {
         key: `${phase}-2`,
-        label: phase === 'OPENING' ? 'Opening statement' : phase === 'REBUTTAL' ? 'Rebuttal' : 'Closing argument',
+        label: phase === 'OPENING' ? 'opening statement' : phase === 'REBUTTAL' ? 'rebuttal' : 'closing argument',
         agent: debater2,
         position: position2,
         argument: second,
@@ -76,8 +79,7 @@ function buildSequence(params: {
 function getComingUpLabel(item: SequenceItem | undefined) {
   if (!item) return 'Preparing the next turn…';
   const name = item.agent?.displayName || 'Next debater';
-  const lower = item.label.toLowerCase();
-  return `${name} is coming up with ${lower}…`;
+  return `${name} is coming up with ${item.label}…`;
 }
 
 export default function LiveDebateSequence({
@@ -93,6 +95,9 @@ export default function LiveDebateSequence({
   debater2: AgentLite | null;
   judgment: JudgmentLite | null;
 }) {
+  const router = useRouter();
+  const [submitting, setSubmitting] = useState(false);
+
   const sequence = useMemo(
     () =>
       buildSequence({
@@ -105,15 +110,25 @@ export default function LiveDebateSequence({
     [argumentsList, debater1, debater2, debate.position1, debate.position2]
   );
 
-  const availableCount = sequence.filter((item) => item.argument).length;
-  const [visibleCount, setVisibleCount] = useState(Math.max(1, Math.min(1, availableCount)));
+  const maxSequenceSteps = sequence.length + (judgment ? 1 : 0);
+  const revealedStep = Math.max(1, Math.min(debate.revealedStep ?? 1, Math.max(1, maxSequenceSteps)));
+  const visibleItems = sequence.slice(0, Math.min(revealedStep, sequence.length));
+  const canAdvanceArguments = revealedStep <= sequence.length;
+  const nextItem = sequence[revealedStep - 1];
+  const loadingNext = canAdvanceArguments && !nextItem?.argument;
+  const showPrompt = canAdvanceArguments && !loadingNext;
+  const showJudgment = Boolean(judgment && revealedStep > sequence.length);
 
-  useEffect(() => {
-    setVisibleCount((current) => {
-      if (availableCount === 0) return 1;
-      return Math.min(Math.max(current, 1), availableCount + 1);
-    });
-  }, [availableCount]);
+  async function revealNext() {
+    if (submitting || loadingNext) return;
+    setSubmitting(true);
+    try {
+      await fetch(`/api/debates/${debate.id}/reveal-next`, { method: 'POST' });
+      router.refresh();
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -121,24 +136,15 @@ export default function LiveDebateSequence({
       const target = event.target as HTMLElement | null;
       if (target && ['INPUT', 'TEXTAREA'].includes(target.tagName)) return;
       event.preventDefault();
-      setVisibleCount((current) => Math.min(current + 1, sequence.length + (judgment ? 1 : 0)));
+      void revealNext();
     }
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [sequence.length, judgment]);
-
-  const visibleItems = sequence.slice(0, Math.min(visibleCount, availableCount));
-  const wantsNextArgument = visibleCount > availableCount && availableCount < sequence.length;
-  const nextItem = sequence[availableCount];
-  const showJudgment = Boolean(judgment && debate.status === 'COMPLETE' && visibleCount > sequence.length);
+  });
 
   return (
     <div className="space-y-8">
-      <div className="rounded-2xl border border-gray-800 bg-gray-900/50 px-4 py-3 text-center text-xs uppercase tracking-[0.25em] text-gray-400">
-        Press <span className="rounded border border-gray-700 bg-black/40 px-2 py-1 text-white">space</span> to reveal the next turn
-      </div>
-
       {visibleItems.map((item) => (
         <div key={item.key} className="rounded-2xl border border-gray-700 bg-gray-800/50 p-6 shadow-[0_0_40px_rgba(0,0,0,0.15)]">
           <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -153,7 +159,7 @@ export default function LiveDebateSequence({
         </div>
       ))}
 
-      {wantsNextArgument && (
+      {loadingNext && (
         <div className="rounded-2xl border border-amber-800/60 bg-amber-950/20 p-6">
           <div className="mb-3 flex items-center gap-3 text-amber-300">
             <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-amber-400" />
@@ -171,6 +177,12 @@ export default function LiveDebateSequence({
         <div className="rounded-2xl border border-amber-700/60 bg-amber-950/20 p-6">
           <h3 className="mb-3 text-xl font-semibold text-white">⚖️ Judge&apos;s Reasoning</h3>
           <p className="whitespace-pre-wrap leading-relaxed text-gray-200">{judgment.reasoning}</p>
+        </div>
+      )}
+
+      {showPrompt && (
+        <div className="rounded-2xl border border-gray-800 bg-gray-900/50 px-4 py-3 text-center text-xs uppercase tracking-[0.25em] text-gray-400">
+          Press <span className="rounded border border-gray-700 bg-black/40 px-2 py-1 text-white">space</span> to continue
         </div>
       )}
     </div>
