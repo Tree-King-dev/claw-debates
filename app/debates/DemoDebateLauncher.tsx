@@ -1,44 +1,71 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-export default function DemoDebateLauncher({ initialSuggestions }: { initialSuggestions: string[] }) {
+export default function DemoDebateLauncher() {
   const router = useRouter();
   const [topic, setTopic] = useState('');
-  const [suggestions, setSuggestions] = useState(initialSuggestions);
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [loadingSuggestions, setLoadingSuggestions] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [shuffling, setShuffling] = useState(false);
 
   const canSubmit = useMemo(() => topic.trim().length > 0 && !pending, [topic, pending]);
 
-  async function handleShuffle() {
-    if (shuffling || pending) return;
-    setShuffling(true);
-    setError(null);
-
+  async function loadSuggestions(existing: string[] = []) {
     try {
       const response = await fetch('/api/generate-topic', {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
         },
-        body: JSON.stringify({ existing: suggestions }),
+        body: JSON.stringify({ existing }),
       });
 
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !Array.isArray(payload?.topics) || payload.topics.length === 0) {
-        setError('Could not refresh topics right now.');
-        return;
+        return false;
       }
 
       setSuggestions(payload.topics.slice(0, 3));
+      return true;
     } catch {
-      setError('Could not refresh topics right now.');
-    } finally {
-      setShuffling(false);
+      return false;
     }
+  }
+
+  useEffect(() => {
+    let active = true;
+
+    async function bootstrap() {
+      setLoadingSuggestions(true);
+      const ok = await loadSuggestions();
+      if (!active) return;
+      if (!ok) {
+        setSuggestions(['Remote work vs office', 'Ambition vs contentment', 'Open vs closed AI']);
+      }
+      setLoadingSuggestions(false);
+    }
+
+    void bootstrap();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleShuffle() {
+    if (shuffling || pending) return;
+    setShuffling(true);
+    setError(null);
+
+    const ok = await loadSuggestions(suggestions);
+    if (!ok) {
+      setError('Could not refresh topics right now.');
+    }
+
+    setShuffling(false);
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -127,27 +154,34 @@ export default function DemoDebateLauncher({ initialSuggestions }: { initialSugg
         )}
 
         <div className="flex flex-wrap items-center gap-2 pt-1">
-          {suggestions.map((suggestion) => {
-            const selected = topic === suggestion;
-            return (
-              <button
-                key={suggestion}
-                type="button"
-                onClick={() => {
-                  setTopic(suggestion);
-                  setError(null);
-                }}
-                className={`rounded-full border px-2.5 py-1 text-[11px] leading-5 transition ${selected ? 'border-red-500/70 bg-red-500/10 text-red-100' : 'border-gray-800 bg-transparent text-gray-400 hover:border-gray-600 hover:text-gray-200'}`}
-              >
-                {suggestion}
-              </button>
-            );
-          })}
+          {loadingSuggestions
+            ? Array.from({ length: 3 }).map((_, index) => (
+                <div
+                  key={index}
+                  className="h-7 w-28 animate-pulse rounded-full border border-gray-800 bg-gray-900/70"
+                />
+              ))
+            : suggestions.map((suggestion) => {
+                const selected = topic === suggestion;
+                return (
+                  <button
+                    key={suggestion}
+                    type="button"
+                    onClick={() => {
+                      setTopic(suggestion);
+                      setError(null);
+                    }}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] leading-5 transition ${selected ? 'border-red-500/70 bg-red-500/10 text-red-100' : 'border-gray-800 bg-transparent text-gray-400 hover:border-gray-600 hover:text-gray-200'}`}
+                  >
+                    {suggestion}
+                  </button>
+                );
+              })}
 
           <button
             type="button"
             onClick={handleShuffle}
-            disabled={shuffling || pending}
+            disabled={shuffling || pending || loadingSuggestions}
             className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-gray-800 text-gray-400 transition hover:border-gray-600 hover:text-gray-200 disabled:cursor-not-allowed disabled:opacity-50"
             aria-label="Shuffle topic suggestions"
             title="Shuffle topic suggestions"

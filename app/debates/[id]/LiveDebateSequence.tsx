@@ -112,11 +112,12 @@ export default function LiveDebateSequence({
 
   const maxSequenceSteps = sequence.length + (judgment ? 1 : 0);
   const revealedStep = Math.max(1, Math.min(debate.revealedStep ?? 1, Math.max(1, maxSequenceSteps)));
-  const visibleItems = sequence.slice(0, Math.min(revealedStep, sequence.length));
+  const revealSlots = sequence.slice(0, Math.min(revealedStep, sequence.length));
+  const visibleItems = revealSlots.filter((item) => item.argument);
   const canAdvanceArguments = revealedStep <= sequence.length;
   const nextItem = sequence[revealedStep - 1];
-  const loadingNext = canAdvanceArguments && !nextItem?.argument;
-  const showPrompt = canAdvanceArguments && !loadingNext;
+  const loadingNext = canAdvanceArguments && Boolean(nextItem) && !nextItem?.argument;
+  const showPrompt = canAdvanceArguments && !loadingNext && Boolean(nextItem?.argument);
   const showJudgment = Boolean(judgment && revealedStep > sequence.length);
 
   async function revealNext() {

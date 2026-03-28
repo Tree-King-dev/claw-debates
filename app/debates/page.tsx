@@ -129,7 +129,7 @@ export default async function DebatesPage({
         </p>
       </div>
 
-      <DemoDebateLauncher initialSuggestions={initialSuggestions} />
+      <DemoDebateLauncher />
 
       {matchingDebates.length > 0 && (
         <section className="mb-14">
