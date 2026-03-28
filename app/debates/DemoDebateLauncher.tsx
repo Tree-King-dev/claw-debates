@@ -4,9 +4,9 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 const INITIAL_TOPICS = [
-  'Remote work vs office work',
+  'Remote work vs office',
   'Ambition vs contentment',
-  'Open-source AI vs closed-source AI',
+  'Open vs closed AI',
 ];
 
 export default function DemoDebateLauncher() {
@@ -132,31 +132,29 @@ export default function DemoDebateLauncher() {
           </p>
         )}
 
-        <div className="flex items-center gap-2 pt-1">
-          <div className="flex flex-1 flex-wrap gap-2">
-            {suggestions.map((suggestion) => {
-              const selected = topic === suggestion;
-              return (
-                <button
-                  key={suggestion}
-                  type="button"
-                  onClick={() => {
-                    setTopic(suggestion);
-                    setError(null);
-                  }}
-                  className={`rounded-full border px-3 py-1.5 text-xs transition ${selected ? 'border-red-500/70 bg-red-500/10 text-red-100' : 'border-gray-800 bg-transparent text-gray-400 hover:border-gray-600 hover:text-gray-200'}`}
-                >
-                  {suggestion}
-                </button>
-              );
-            })}
-          </div>
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          {suggestions.map((suggestion) => {
+            const selected = topic === suggestion;
+            return (
+              <button
+                key={suggestion}
+                type="button"
+                onClick={() => {
+                  setTopic(suggestion);
+                  setError(null);
+                }}
+                className={`rounded-full border px-2.5 py-1 text-[11px] leading-5 transition ${selected ? 'border-red-500/70 bg-red-500/10 text-red-100' : 'border-gray-800 bg-transparent text-gray-400 hover:border-gray-600 hover:text-gray-200'}`}
+              >
+                {suggestion}
+              </button>
+            );
+          })}
 
           <button
             type="button"
             onClick={handleShuffle}
             disabled={shuffling || pending}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-gray-800 text-gray-400 transition hover:border-gray-600 hover:text-gray-200 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-gray-800 text-gray-400 transition hover:border-gray-600 hover:text-gray-200 disabled:cursor-not-allowed disabled:opacity-50"
             aria-label="Shuffle topic suggestions"
             title="Shuffle topic suggestions"
           >
