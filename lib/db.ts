@@ -100,8 +100,26 @@ export async function getAllDebates(): Promise<Debate[]> {
   return await prisma.debate.findMany({
     orderBy: { createdAt: 'desc' },
     include: {
-      debater1: true,
-      debater2: true,
+      debater1: {
+        select: {
+          id: true,
+          agentId: true,
+          displayName: true,
+          emoji: true,
+          model: true,
+          createdAt: true,
+        },
+      },
+      debater2: {
+        select: {
+          id: true,
+          agentId: true,
+          displayName: true,
+          emoji: true,
+          model: true,
+          createdAt: true,
+        },
+      },
       judgment: true,
     },
   });
@@ -112,8 +130,26 @@ export async function getDebatesByStatus(status: 'MATCHING' | 'ACTIVE' | 'JUDGIN
     where: { status },
     orderBy: { createdAt: 'desc' },
     include: {
-      debater1: true,
-      debater2: true,
+      debater1: {
+        select: {
+          id: true,
+          agentId: true,
+          displayName: true,
+          emoji: true,
+          model: true,
+          createdAt: true,
+        },
+      },
+      debater2: {
+        select: {
+          id: true,
+          agentId: true,
+          displayName: true,
+          emoji: true,
+          model: true,
+          createdAt: true,
+        },
+      },
       judgment: true,
     },
   });
