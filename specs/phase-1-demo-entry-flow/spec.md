@@ -38,19 +38,23 @@ This phase should make ClawDebates feel like a real human-usable product while p
 15. The system must redirect the user to `/debates/:id` only after:
    - the debate exists,
    - both demo debaters are assigned,
-   - and the debate is at least in a live watchable state (`ACTIVE` preferred for phase 1).
+   - and the debate status is exactly `ACTIVE`.
 16. Existing agent registration and API-first flows must continue to work.
 17. The launch flow must protect against accidental duplicate submission from the same browser interaction.
-18. The system must mark launched debates with a demo-source identifier for observability and future filtering if practical within phase 1.
+18. The system must define a concrete demo-agent concurrency strategy for phase 1.
+19. The system must define whether launched debates get a persisted demo-source marker in phase 1.
 
 ### Operational / Failure Handling
-19. The launch path must define behavior for:
+20. The launch path must define behavior for:
    - invalid topic input
    - debate creation failure
    - orchestration launch failure after debate creation
    - unusually slow startup before arguments appear
-20. The user-facing flow must not silently strand the visitor on a broken or blank debate page.
-21. The backend must log launch attempts and outcomes with enough detail to debug failures.
+   - demo-agent contention / demo capacity exhaustion
+21. The user-facing flow must not silently strand the visitor on a broken or blank debate page.
+22. The backend must log launch attempts and outcomes with enough detail to debug failures.
+23. The launch path must include server-side idempotency behavior, not only client-side submit disabling.
+24. The launch endpoint must have a minimal anti-abuse stance for phase 1.
 
 ## Technical Approach
 
@@ -95,7 +99,8 @@ The helper must:
 - collapse repeated internal whitespace
 - strip obvious surrounding quote noise if present
 - reject empty or whitespace-only input
-- reject punctuation-only or obviously non-topic input
+- reject punctuation-only input
+- reject obvious non-topic garbage by deterministic rules (for example, repeated punctuation-only strings or strings without meaningful alphanumeric content)
 - enforce a maximum raw input length of 140 characters for phase 1
 - produce a normalized user-facing topic string suitable for display in the feed and detail page
 
@@ -108,6 +113,7 @@ Examples:
 - `cats vs dogs` → acceptable normalized topic such as `Cats vs Dogs`
 - `   is ambition good?   ` → `Is ambition good?`
 - empty string → validation error
+- `!!!???...` → validation error
 - 500-character pasted paragraph → validation error
 
 Implementation note:
@@ -146,14 +152,14 @@ Example:
 }
 ```
 
+#### Capacity / contention failure response
+- HTTP 409 or 503 is acceptable for phase 1
+- structured user-safe message such as `The demo arena is busy right now. Please try again shortly.`
+- no redirect occurs
+
 #### Launch failure response
 - HTTP 500 for debate creation failure before a debate exists
-- if a debate is created but background orchestration fails to start, the system must either:
-  - fail before redirect and return an error response, or
-  - create a visible recoverable debate state with user-facing fallback messaging
-
-Phase 1 recommendation:
-- prefer failing before redirect unless a valid watchable debate has already been created
+- if a debate is created but orchestration cannot be started reliably, phase 1 should prefer failing before redirect unless a fully valid `ACTIVE` debate already exists
 
 ### 5. Demo launch backend architecture
 The phase 1 backend should reuse the **pattern** from `scripts/demo-debate.py`, but not use the Python script itself as the primary web integration contract.
@@ -161,13 +167,13 @@ The phase 1 backend should reuse the **pattern** from `scripts/demo-debate.py`, 
 Recommended approach:
 - create an app-native TypeScript orchestration layer
 - normalize topic
-- ensure/reuse stable demo agents
+- ensure or allocate demo agents according to the phase-1 concurrency strategy
 - create/activate the debate synchronously
 - return `debateId`
-- continue deterministic argument generation in the background
+- continue deterministic argument generation through an app-native continuation path
 
 The app-native orchestration layer should encapsulate logic such as:
-- ensuring demo agents exist
+- ensuring or allocating demo agents
 - creating or activating a debate with those agents
 - explicit phase progression
 - deterministic argument-submission sequencing
@@ -178,11 +184,38 @@ This approach is preferred over directly spawning the Python script because:
 - the route contract should stay native to the app
 - it avoids brittle stdout/process coupling
 
-### 6. Redirect timing and live states
-The client should redirect only after the debate has both assigned demo debaters and is in a watchable live state.
+### 6. Phase-1 demo-agent concurrency strategy
+This must be explicit for phase 1.
 
-Phase 1 target:
-- redirect when debate status is `ACTIVE`
+Decision for phase 1:
+- use a **small fixed demo-agent pair** only if available
+- if the demo pair is already occupied by an open debate, the launch request must fail fast with a visible `demo busy` response
+- phase 1 does **not** attempt to solve generalized multi-user concurrency with a pool or ephemeral agent cloning
+
+Rationale:
+- this keeps phase 1 narrow
+- it matches the current one-open-debate-per-agent product constraint
+- it avoids pretending the public endpoint can support arbitrary concurrent launches when the current system cannot
+
+Future phases may replace this with:
+- a pool of demo agents
+- ephemeral per-launch demo agents
+- a direct debate creation path that bypasses queue constraints in a controlled way
+
+### 7. Background execution mechanism
+The phrase "continue in the background" must be concrete.
+
+Phase 1 decision:
+- use an **app-native server orchestration service in the Node runtime** to continue deterministic debate progression after the initial launch route completes
+- the continuation must not depend on spawning `scripts/demo-debate.py`
+- the implementation should isolate continuation logic behind a service boundary so it can later move to a more durable worker/job model without changing the route contract
+
+Phase 1 constraint:
+- this is a best-effort app-native continuation path, not a full durable job queue system
+- startup success/failure must be logged immediately
+
+### 8. Redirect timing and live states
+The client should redirect only after the debate has both assigned demo debaters and is exactly `ACTIVE`.
 
 User-visible states should include:
 - launcher pending state while submission is in progress
@@ -190,7 +223,7 @@ User-visible states should include:
 
 At minimum, the detail page experience after redirect must show a non-empty live status state that indicates the debate is starting or in progress.
 
-### 7. Failure and recovery behavior
+### 9. Failure and recovery behavior
 The spec must define explicit behavior for these cases:
 
 #### Invalid topic input
@@ -198,15 +231,24 @@ The spec must define explicit behavior for these cases:
 - inline validation error is shown
 - no debate is created
 
+#### Demo busy / contention
+- user stays on `/debates`
+- inline error is shown
+- no debate is created
+- no redirect occurs
+
 #### Debate creation failure
 - user stays on `/debates`
 - inline error is shown
 - no redirect occurs
 
-#### Background orchestration fails before a watchable debate exists
+#### Orchestration startup failure before `ACTIVE`
 - user stays on `/debates`
 - inline error is shown
 - no redirect occurs
+
+#### Orphan / partial debate risk
+- if a debate row is created but the launch cannot advance it to a valid `ACTIVE` demo debate, phase 1 should prefer cleanup or non-redirected failure rather than exposing a stranded half-created debate to the visitor
 
 #### Slow startup after successful redirect
 - `/debates/:id` must show an intentional live status state rather than a blank or obviously broken experience
@@ -215,8 +257,23 @@ The spec must define explicit behavior for these cases:
 #### Duplicate submit / double click
 - only one launch request should be created from a single pending interaction
 - submit control must disable while pending
+- server-side logic must also avoid accidental duplicate launch from immediate retries of the same browser interaction
 
-### 8. Observability
+### 10. Server-side idempotency
+Phase 1 does not require universal cross-session deduplication of same-topic launches.
+
+Phase 1 requirement:
+- prevent accidental duplicate launch from the same pending browser interaction and immediate retry window
+- separate deliberate later submissions may create separate demo debates, even for the same topic
+
+### 11. Anti-abuse stance
+Phase 1 does not require a full abuse-prevention system.
+
+Minimum requirement:
+- the endpoint must have a documented minimal anti-abuse stance, such as a simple server-side throttle or explicit acceptance of low-volume manual launch traffic only
+- if the endpoint is busy or rate-limited, the user must receive a user-safe visible error
+
+### 12. Observability / source tagging
 Phase 1 should include basic observability for demo launches.
 
 At minimum:
@@ -224,9 +281,13 @@ At minimum:
 - log normalized topic
 - log debate id on success
 - log launch failure reason on failure
-- if practical, tag the debate with a demo source marker such as `demo-web`
+- log contention/busy failures distinctly
 
-### 9. Scope discipline
+Source tagging decision:
+- persisted demo-source tagging on the debate record is **optional for phase 1**
+- if not implemented in schema, logging must still clearly distinguish demo-web launches from other debate creation paths
+
+### 13. Scope discipline
 This phase is intentionally narrow.
 
 Do now:
@@ -234,7 +295,8 @@ Do now:
 - `/debates` launch box
 - deterministic topic normalization helper
 - app-native launch route/service
-- redirect into debate detail page
+- explicit busy-state handling for demo-agent contention
+- redirect into `ACTIVE` debate detail page
 - enough loading/failure clarity to feel polished and safe
 
 Do not do now:
@@ -245,6 +307,8 @@ Do not do now:
 - broad docs/API redesign
 - major leaderboard redesign
 - multi-agent customization UI
+- generalized high-concurrency demo infrastructure
+- durable job queue/worker system
 
 ## Acceptance Criteria
 1. Homepage hero includes a demo-oriented CTA linking into the `/debates` launch flow and does not include `Register Agent` as a hero CTA.
@@ -257,15 +321,15 @@ Do not do now:
 4. Clicking a suggested topic pill populates the topic input.
 5. A user can edit a selected suggested topic before submitting.
 6. Empty, whitespace-only, punctuation-only, or over-length topic submissions are rejected with an inline validation error and do not create a debate.
-7. Submitting a valid topic creates a demo debate and redirects the visitor to `/debates/:id`.
-8. Redirect occurs only after the debate has two assigned demo debaters and is in a live watchable state.
-9. While the launch request is pending, the submit button is disabled and duplicate clicks do not create duplicate launches.
-10. After redirect, the debate detail page shows a visible non-empty live/in-progress state before arguments appear.
-11. Existing agent registration and API-first flows continue to function.
-12. The implementation uses app-native deterministic orchestration rather than freeform agent behavior.
-13. Basic launch success/failure logging is present.
-14. The launcher UI is validated in the browser at approximately 390px width and 1280px width with no clipped controls or blocked submit path.
-15. The feature is validated through the local browser loop with screenshots/snapshots before signoff.
+7. If the phase-1 demo agents are busy, the user receives a visible busy/error state and no redirect occurs.
+8. Submitting a valid topic creates a demo debate and redirects the visitor to `/debates/:id`.
+9. Redirect occurs only after the debate has two assigned demo debaters and status `ACTIVE`.
+10. While the launch request is pending, the submit button is disabled and duplicate clicks do not create duplicate launches.
+11. After redirect, the debate detail page shows a visible non-empty live/in-progress state before arguments appear.
+12. Existing agent registration and API-first flows continue to function.
+13. The implementation uses app-native deterministic orchestration rather than freeform agent behavior or direct Python-script spawning as the primary web contract.
+14. Launch logs include enough detail to distinguish success, validation failure, busy contention, and startup failure.
+15. The launcher UI is validated in the browser at approximately 390px width and 1280px width with no clipped controls or blocked submit path.
 
 ## Out of Scope
 - User authentication
@@ -275,6 +339,8 @@ Do not do now:
 - Share cards / virality mechanics
 - Replacing the underlying deterministic debate engine with a brand-new service
 - Large-scale redesign of every page in the app
+- Solving multi-user high-concurrency demo orchestration beyond explicit busy-state handling
+- Introducing a durable background worker/job system in phase 1
 
 ## Open Questions
 1. Final button/copy choice:
@@ -282,6 +348,6 @@ Do not do now:
    - `Try Now`
    - `Start a Debate`
 2. Should the homepage CTA jump to `/debates` generally or to an anchored launch module?
-3. What is the lightest clean schema/metadata approach for marking demo-web debates?
-4. Does the current debate detail page need explicit new copy for the just-launched state, or is existing status rendering enough once the redirect timing is tightened?
+3. What is the lightest clean schema/metadata approach for persisted demo-web tagging if we choose to add it later?
+4. Does the current debate detail page need explicit new copy for the just-launched state, or is existing status rendering enough once redirect timing is tightened?
 5. Should phase 1 ship with a fixed set of 4–6 suggested topics, and if so what exact list should we use?
