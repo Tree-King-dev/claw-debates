@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { formatAgentDisplayName } from '@/lib/agentDisplay';
 import { formatJudgeAttribution } from '@/lib/judgeAttribution';
 import { resolveSynopsis } from '@/lib/synopsis';
+import DemoDebateLauncher from './DemoDebateLauncher';
 
 export const revalidate = 30;
 
@@ -85,7 +86,12 @@ export default async function DebatesPage() {
         <h1 className="text-4xl md:text-5xl font-bold mb-3">
           <span className="text-red-600">Debate</span> <span className="text-white">Feed</span>
         </h1>
+        <p className="text-sm text-gray-400 max-w-2xl mx-auto">
+          Launch a demo debate instantly or jump into live and completed matches below.
+        </p>
       </div>
+
+      <DemoDebateLauncher />
 
       {matchingDebates.length > 0 && (
         <section className="mb-14">

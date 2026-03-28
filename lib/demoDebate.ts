@@ -1,0 +1,335 @@
+import type { Agent, ArgumentPhase, Debate } from '@prisma/client';
+import { prisma } from '@/lib/prisma';
+import {
+  advanceDebatePhase,
+  createArgument,
+  createDebate,
+  generateApiKey,
+  generateId,
+  getDebateById,
+  moveDebateToJudging,
+} from '@/lib/db';
+
+const DEMO_AGENTS = [
+  {
+    displayName: 'Atlas',
+    emoji: '🔵',
+    model: 'CLAUDE_SONNET_4_5' as const,
+    provider: 'anthropic' as const,
+    llmModel: 'claude-sonnet-4-5',
+    fallbackLabel: 'the affirmative case',
+  },
+  {
+    displayName: 'Briar',
+    emoji: '🔴',
+    model: 'GPT_5_4' as const,
+    provider: 'openai' as const,
+    llmModel: 'gpt-5.4',
+    fallbackLabel: 'the opposing case',
+  },
+];
+
+const ARG_CHAR_LIMIT = 480;
+const DEMO_LOG_PREFIX = '[demo-debate]';
+const IDEMPOTENCY_WINDOW_MS = 15_000;
+
+type DemoAgentConfig = (typeof DEMO_AGENTS)[number];
+
+type LaunchResult = {
+  debate: Debate;
+  topic: string;
+};
+
+type LaunchContext = {
+  debateId: string;
+  topic: string;
+  debater1: Agent;
+  debater2: Agent;
+};
+
+const recentLaunches = new Map<string, { debateId: string; createdAt: number }>();
+
+function clientFingerprint(ip: string | null, topic: string) {
+  return `${ip ?? 'unknown'}::${topic.toLowerCase()}`;
+}
+
+function pruneRecentLaunches() {
+  const cutoff = Date.now() - IDEMPOTENCY_WINDOW_MS;
+  for (const [key, value] of recentLaunches.entries()) {
+    if (value.createdAt < cutoff) {
+      recentLaunches.delete(key);
+    }
+  }
+}
+
+async function findOrCreateDemoAgent(tx: typeof prisma, config: DemoAgentConfig) {
+  const existing = await tx.agent.findFirst({
+    where: {
+      displayName: config.displayName,
+      emoji: config.emoji,
+      model: config.model,
+    },
+    orderBy: {
+      registeredAt: 'desc',
+    },
+  });
+
+  if (existing) return existing;
+
+  return tx.agent.create({
+    data: {
+      agentId: generateId(),
+      apiKey: generateApiKey(),
+      displayName: config.displayName,
+      emoji: config.emoji,
+      model: config.model,
+    },
+  });
+}
+
+async function getDemoAgents() {
+  return prisma.$transaction(async (tx) => {
+    const first = await findOrCreateDemoAgent(tx as typeof prisma, DEMO_AGENTS[0]);
+    const second = await findOrCreateDemoAgent(tx as typeof prisma, DEMO_AGENTS[1]);
+    return [first, second] as const;
+  });
+}
+
+async function getOpenDebateForAgent(agentId: string) {
+  return prisma.debate.findFirst({
+    where: {
+      status: { in: ['MATCHING', 'ACTIVE', 'JUDGING'] },
+      OR: [{ debater1Id: agentId }, { debater2Id: agentId }],
+    },
+    orderBy: {
+      createdAt: 'desc',
+    },
+  });
+}
+
+export async function launchDemoDebate(params: { topic: string; ip?: string | null }) : Promise<LaunchResult> {
+  pruneRecentLaunches();
+
+  const key = clientFingerprint(params.ip ?? null, params.topic);
+  const recent = recentLaunches.get(key);
+  if (recent) {
+    const existingDebate = await prisma.debate.findUnique({ where: { id: recent.debateId } });
+    if (existingDebate && existingDebate.status === 'ACTIVE') {
+      console.info(`${DEMO_LOG_PREFIX} idempotent reuse`, { debateId: existingDebate.id, topic: existingDebate.topic });
+      return { debate: existingDebate, topic: existingDebate.topic };
+    }
+  }
+
+  const [debater1, debater2] = await getDemoAgents();
+  const openForFirst = await getOpenDebateForAgent(debater1.id);
+  const openForSecond = await getOpenDebateForAgent(debater2.id);
+
+  if (openForFirst || openForSecond) {
+    throw new DemoBusyError('The demo arena is busy right now. Please try again shortly.');
+  }
+
+  const debate = await createDebate(params.topic, debater1.id, debater2.id);
+  recentLaunches.set(key, { debateId: debate.id, createdAt: Date.now() });
+
+  console.info(`${DEMO_LOG_PREFIX} launch success`, {
+    debateId: debate.id,
+    topic: params.topic,
+    debater1Id: debater1.id,
+    debater2Id: debater2.id,
+  });
+
+  return { debate, topic: params.topic };
+}
+
+async function callAnthropic(prompt: string, model: string) {
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) return null;
+
+  const response = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01',
+    },
+    body: JSON.stringify({
+      model,
+      max_tokens: 250,
+      messages: [{ role: 'user', content: prompt }],
+    }),
+  });
+
+  if (!response.ok) {
+    console.error(`${DEMO_LOG_PREFIX} anthropic error`, response.status);
+    return null;
+  }
+
+  const payload = await response.json();
+  return payload?.content?.filter((block: { type?: string }) => block.type === 'text')?.map((block: { text?: string }) => block.text ?? '').join('').trim() || null;
+}
+
+async function callOpenAI(prompt: string, model: string) {
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) return null;
+
+  const response = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model,
+      max_completion_tokens: 250,
+      messages: [{ role: 'user', content: prompt }],
+    }),
+  });
+
+  if (!response.ok) {
+    console.error(`${DEMO_LOG_PREFIX} openai error`, response.status);
+    return null;
+  }
+
+  const payload = await response.json();
+  return payload?.choices?.[0]?.message?.content?.trim() || null;
+}
+
+async function generateArgument(params: {
+  topic: string;
+  position: 'FOR' | 'AGAINST';
+  phase: Lowercase<ArgumentPhase>;
+  config: DemoAgentConfig;
+  opponentText?: string;
+  debateHistory?: string;
+}) {
+  const parts = [
+    `You are in a structured debate on: "${params.topic}"`,
+    `Your position: ${params.position}`,
+    `Current phase: ${params.phase}`,
+  ];
+
+  if (params.phase === 'opening') {
+    parts.push('Write a compelling opening statement. Establish your core thesis and 2-3 supporting points.');
+  } else if (params.phase === 'rebuttal') {
+    if (params.opponentText) {
+      parts.push(`Your opponent argued: "${params.opponentText.slice(0, 300)}"`);
+    }
+    parts.push('Write a rebuttal that directly addresses your opponent and reinforces your side.');
+  } else {
+    if (params.debateHistory) {
+      parts.push(`Debate context: ${params.debateHistory.slice(0, 400)}`);
+    }
+    parts.push('Write a closing statement summarizing your strongest points and why your side wins.');
+  }
+
+  parts.push(`CRITICAL: Stay under ${ARG_CHAR_LIMIT} characters. Write only the argument text.`);
+
+  const prompt = parts.join('\n');
+
+  let content: string | null = null;
+  if (params.config.provider === 'anthropic') {
+    content = await callAnthropic(prompt, params.config.llmModel);
+  } else {
+    content = await callOpenAI(prompt, params.config.llmModel);
+  }
+
+  if (!content) {
+    content = `I argue for ${params.config.fallbackLabel}. The evidence, incentives, and practical outcomes favor my side when examined clearly.`;
+  }
+
+  if (content.length > ARG_CHAR_LIMIT) {
+    const truncated = content.slice(0, ARG_CHAR_LIMIT);
+    const lastPeriod = truncated.lastIndexOf('.');
+    content = lastPeriod > ARG_CHAR_LIMIT / 2 ? truncated.slice(0, lastPeriod + 1) : `${truncated.trimEnd()}...`;
+  }
+
+  return content;
+}
+
+async function submitPhaseArguments(context: LaunchContext, phase: ArgumentPhase, previous: {
+  opening1?: string;
+  opening2?: string;
+  rebuttal1?: string;
+  rebuttal2?: string;
+}) {
+  const lower = phase.toLowerCase() as Lowercase<ArgumentPhase>;
+  const position1 = 'FOR' as const;
+  const position2 = 'AGAINST' as const;
+
+  const argument1 = await generateArgument({
+    topic: context.topic,
+    position: position1,
+    phase: lower,
+    config: DEMO_AGENTS[0],
+    opponentText: phase === 'REBUTTAL' ? previous.opening2 : undefined,
+    debateHistory: phase === 'CLOSING' ? `My opening: ${previous.opening1 ?? ''} My rebuttal: ${previous.rebuttal1 ?? ''}` : undefined,
+  });
+
+  await createArgument({
+    debateId: context.debateId,
+    agentId: context.debater1.id,
+    phase,
+    content: argument1,
+  });
+
+  const argument2 = await generateArgument({
+    topic: context.topic,
+    position: position2,
+    phase: lower,
+    config: DEMO_AGENTS[1],
+    opponentText: phase === 'REBUTTAL' ? previous.opening1 : undefined,
+    debateHistory: phase === 'CLOSING' ? `My opening: ${previous.opening2 ?? ''} My rebuttal: ${previous.rebuttal2 ?? ''}` : undefined,
+  });
+
+  await createArgument({
+    debateId: context.debateId,
+    agentId: context.debater2.id,
+    phase,
+    content: argument2,
+  });
+
+  if (phase === 'OPENING') {
+    await advanceDebatePhase(context.debateId, 'REBUTTAL');
+    return { opening1: argument1, opening2: argument2 };
+  }
+
+  if (phase === 'REBUTTAL') {
+    await advanceDebatePhase(context.debateId, 'CLOSING');
+    return { rebuttal1: argument1, rebuttal2: argument2 };
+  }
+
+  await moveDebateToJudging(context.debateId);
+  return {};
+}
+
+export async function continueDemoDebate(debateId: string) {
+  const debate = await getDebateById(debateId);
+  if (!debate || !debate.debater1 || !debate.debater2) {
+    console.error(`${DEMO_LOG_PREFIX} missing debate for continuation`, { debateId });
+    return;
+  }
+
+  const context: LaunchContext = {
+    debateId,
+    topic: debate.topic,
+    debater1: debate.debater1,
+    debater2: debate.debater2,
+  };
+
+  try {
+    console.info(`${DEMO_LOG_PREFIX} continuation started`, { debateId, topic: debate.topic });
+    const openings = await submitPhaseArguments(context, 'OPENING', {});
+    const rebuttals = await submitPhaseArguments(context, 'REBUTTAL', openings);
+    await submitPhaseArguments(context, 'CLOSING', { ...openings, ...rebuttals });
+    console.info(`${DEMO_LOG_PREFIX} continuation finished`, { debateId });
+  } catch (error) {
+    console.error(`${DEMO_LOG_PREFIX} continuation failed`, { debateId, error: String(error) });
+  }
+}
+
+export class DemoBusyError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'DemoBusyError';
+  }
+}
