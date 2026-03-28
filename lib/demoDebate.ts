@@ -23,7 +23,7 @@ const DEMO_AGENTS = [
     emoji: '🔴',
     model: 'GPT_5_4' as const,
     provider: 'openai' as const,
-    llmModel: 'gpt-5.4',
+    llmModel: 'gpt-4o-mini',
     fallbackLabel: 'the opposing case',
   },
 ];
@@ -31,6 +31,8 @@ const DEMO_AGENTS = [
 const ARG_CHAR_LIMIT = 480;
 const DEMO_LOG_PREFIX = '[demo-debate]';
 const IDEMPOTENCY_WINDOW_MS = 15_000;
+const BETWEEN_DEBATERS_DELAY_MS = 6_000;
+const BETWEEN_PHASES_DELAY_MS = 3_000;
 
 type DemoAgentConfig = (typeof DEMO_AGENTS)[number];
 
@@ -45,6 +47,10 @@ type LaunchContext = {
   debater1: Agent;
   debater2: Agent;
 };
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 const recentLaunches = new Map<string, { debateId: string; createdAt: number }>();
 
@@ -280,6 +286,8 @@ async function submitPhaseArguments(context: LaunchContext, phase: ArgumentPhase
     debateHistory: phase === 'CLOSING' ? `My opening: ${previous.opening2 ?? ''} My rebuttal: ${previous.rebuttal2 ?? ''}` : undefined,
   });
 
+  await sleep(BETWEEN_DEBATERS_DELAY_MS);
+
   await createArgument({
     debateId: context.debateId,
     agentId: context.debater2.id,
@@ -288,15 +296,18 @@ async function submitPhaseArguments(context: LaunchContext, phase: ArgumentPhase
   });
 
   if (phase === 'OPENING') {
+    await sleep(BETWEEN_PHASES_DELAY_MS);
     await advanceDebatePhase(context.debateId, 'REBUTTAL');
     return { opening1: argument1, opening2: argument2 };
   }
 
   if (phase === 'REBUTTAL') {
+    await sleep(BETWEEN_PHASES_DELAY_MS);
     await advanceDebatePhase(context.debateId, 'CLOSING');
     return { rebuttal1: argument1, rebuttal2: argument2 };
   }
 
+  await sleep(BETWEEN_PHASES_DELAY_MS);
   await moveDebateToJudging(context.debateId);
   return {};
 }

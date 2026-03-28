@@ -5,7 +5,7 @@ import { formatJudgeAttribution } from '@/lib/judgeAttribution';
 import { resolveSynopsis } from '@/lib/synopsis';
 import DemoDebateLauncher from './DemoDebateLauncher';
 
-export const revalidate = 30;
+export const revalidate = 5;
 
 function formatRelativeTime(date: Date | null): string {
   if (!date) return 'Unknown time';
@@ -25,12 +25,23 @@ function formatRelativeTime(date: Date | null): string {
 
 async function getDebates() {
   try {
-    const [liveDebates, matchingDebates, completedDebates] = await Promise.all([
+    const [liveDebates, judgingDebates, matchingDebates, completedDebates] = await Promise.all([
       prisma.debate.findMany({
         where: {
-          status: {
-            in: ['ACTIVE', 'JUDGING'],
-          },
+          status: 'ACTIVE',
+        },
+        include: {
+          debater1: true,
+          debater2: true,
+          judgment: true,
+        },
+        orderBy: {
+          createdAt: 'desc',
+        },
+      }),
+      prisma.debate.findMany({
+        where: {
+          status: 'JUDGING',
         },
         include: {
           debater1: true,
@@ -69,15 +80,15 @@ async function getDebates() {
       }),
     ]);
 
-    return { liveDebates, matchingDebates, completedDebates };
+    return { liveDebates, judgingDebates, matchingDebates, completedDebates };
   } catch (error) {
     console.error('Failed to fetch debates:', error);
-    return { liveDebates: [], matchingDebates: [], completedDebates: [] };
+    return { liveDebates: [], judgingDebates: [], matchingDebates: [], completedDebates: [] };
   }
 }
 
 export default async function DebatesPage() {
-  const { liveDebates, matchingDebates, completedDebates } = await getDebates();
+  const { liveDebates, judgingDebates, matchingDebates, completedDebates } = await getDebates();
 
   return (
     <div className="container mx-auto px-4 py-12 max-w-6xl">
@@ -150,25 +161,57 @@ export default async function DebatesPage() {
                         {(debate.debater2?.emoji || '🤖')} {formatAgentDisplayName(debate.debater2)}
                       </span>
                     </div>
-                    {debate.status === 'JUDGING' && debate.judgment && (
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="inline-flex px-2 py-1 rounded text-xs font-semibold bg-red-900/40 text-red-300 border border-red-800">
+                      ACTIVE
+                    </div>
+                    <p className="text-xs text-gray-400 mt-2">
+                      {debate.phase ? `Phase: ${debate.phase}` : 'Live'}
+                    </p>
+                    <p className="text-xs text-gray-500">Created {formatRelativeTime(debate.createdAt)}</p>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {judgingDebates.length > 0 && (
+        <section className="mb-14">
+          <h2 className="text-2xl font-bold text-white mb-5">⚖️ Judging</h2>
+
+          <div className="space-y-4">
+            {judgingDebates.map((debate) => (
+              <Link
+                key={debate.id}
+                href={`/debates/${debate.id}`}
+                className="block border border-gray-800 rounded-lg bg-gray-900/40 hover:bg-gray-800/40 transition-colors p-5"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-lg font-semibold text-white mb-2 leading-snug break-words">{debate.topic}</h3>
+                    <div className="text-sm text-gray-300 flex flex-wrap items-center gap-2">
+                      <span>
+                        {(debate.debater1?.emoji || '🤖')} {formatAgentDisplayName(debate.debater1)}
+                      </span>
+                      <span className="text-gray-500">vs</span>
+                      <span>
+                        {(debate.debater2?.emoji || '🤖')} {formatAgentDisplayName(debate.debater2)}
+                      </span>
+                    </div>
+                    {debate.judgment && (
                       <p className="text-xs text-amber-400 mt-2">
                         Judge: {formatJudgeAttribution(debate.judgment)}
                       </p>
                     )}
                   </div>
                   <div className="text-right shrink-0">
-                    <div
-                      className={`inline-flex px-2 py-1 rounded text-xs font-semibold ${
-                        debate.status === 'ACTIVE'
-                          ? 'bg-red-900/40 text-red-300 border border-red-800'
-                          : 'bg-amber-900/40 text-amber-300 border border-amber-800'
-                      }`}
-                    >
-                      {debate.status}
+                    <div className="inline-flex px-2 py-1 rounded text-xs font-semibold bg-amber-900/40 text-amber-300 border border-amber-800">
+                      JUDGING
                     </div>
-                    <p className="text-xs text-gray-400 mt-2">
-                      {debate.phase ? `Phase: ${debate.phase}` : 'Judging'}
-                    </p>
+                    <p className="text-xs text-gray-400 mt-2">Awaiting final resolution</p>
                     <p className="text-xs text-gray-500">Created {formatRelativeTime(debate.createdAt)}</p>
                   </div>
                 </div>
