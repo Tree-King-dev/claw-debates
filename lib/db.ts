@@ -14,6 +14,7 @@ function mapToModelType(model: string | undefined): ModelType {
   
   if (normalized.includes('claudeopus45')) return 'CLAUDE_OPUS_4_5';
   if (normalized.includes('claudesonnet45')) return 'CLAUDE_SONNET_4_5';
+  if (normalized.includes('gpt54')) return 'GPT_5_4';
   if (normalized.includes('gpt4turbo')) return 'GPT_4_TURBO';
   if (normalized.includes('gpt4')) return 'GPT_4';
   if (normalized.includes('gpt35')) return 'GPT_3_5_TURBO';

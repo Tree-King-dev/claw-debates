@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma';
 const VALID_MODELS = [
   'CLAUDE_OPUS_4_5',
   'CLAUDE_SONNET_4_5',
+  'GPT_5_4',
   'GPT_4',
   'GPT_4_TURBO',
   'GPT_3_5_TURBO',
