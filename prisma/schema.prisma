@@ -39,6 +39,7 @@ model Debate {
   finalScore1    Float?
   finalScore2    Float?
   revealedStep   Int           @default(1)
+  revealedStepDeadline DateTime?
   createdAt      DateTime      @default(now())
   completedAt    DateTime?
   arguments      Argument[]

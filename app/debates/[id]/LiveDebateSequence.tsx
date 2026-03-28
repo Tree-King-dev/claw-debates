@@ -29,6 +29,7 @@ type DebateLite = {
   position2: string;
   winnerId?: string | null;
   revealedStep: number;
+  revealedStepDeadline: string | null;
 };
 
 type SequenceItem = {
@@ -76,7 +77,7 @@ function buildSequence(params: {
   });
 }
 
-function getComingUpLabel(item: SequenceItem | undefined) {
+function getLoadingLabel(item: SequenceItem | undefined) {
   if (!item) return 'Preparing the next turn…';
   const name = item.agent?.displayName || 'Next debater';
   return `${name} is coming up with ${item.label}…`;
@@ -110,18 +111,18 @@ export default function LiveDebateSequence({
     [argumentsList, debater1, debater2, debate.position1, debate.position2]
   );
 
-  const maxSequenceSteps = sequence.length + (judgment ? 1 : 0);
-  const revealedStep = Math.max(1, Math.min(debate.revealedStep ?? 1, Math.max(1, maxSequenceSteps)));
-  const revealSlots = sequence.slice(0, Math.min(revealedStep, sequence.length));
-  const visibleItems = revealSlots.filter((item) => item.argument);
-  const canAdvanceArguments = revealedStep <= sequence.length;
-  const nextItem = sequence[revealedStep - 1];
-  const loadingNext = canAdvanceArguments && Boolean(nextItem) && !nextItem?.argument;
-  const showPrompt = canAdvanceArguments && !loadingNext && Boolean(nextItem?.argument);
-  const showJudgment = Boolean(judgment && revealedStep > sequence.length);
+  const revealedStep = Math.max(1, debate.revealedStep ?? 1);
+  const visibleItems = sequence.slice(0, Math.min(revealedStep, sequence.length)).filter((item) => item.argument);
+  const allArgumentsRevealed = revealedStep > sequence.length;
+  const nextItem = sequence[Math.min(revealedStep - 1, sequence.length - 1)];
+  const loadingArgument = !allArgumentsRevealed && Boolean(nextItem) && !nextItem?.argument;
+  const judgingInProgress = debate.status === 'JUDGING' && !judgment;
+  const showJudgment = Boolean(judgment && debate.status === 'COMPLETE');
+  const canPromptForJudge = allArgumentsRevealed && debate.status === 'ACTIVE' && !judgment;
+  const showPrompt = !loadingArgument && !judgingInProgress && ((!allArgumentsRevealed && Boolean(nextItem?.argument)) || canPromptForJudge);
 
   async function revealNext() {
-    if (submitting || loadingNext) return;
+    if (submitting || loadingArgument || judgingInProgress) return;
     setSubmitting(true);
     try {
       await fetch(`/api/debates/${debate.id}/reveal-next`, { method: 'POST' });
@@ -144,6 +145,20 @@ export default function LiveDebateSequence({
     return () => window.removeEventListener('keydown', onKeyDown);
   });
 
+  useEffect(() => {
+    if (!debate.revealedStepDeadline || submitting) return;
+    const deadline = new Date(debate.revealedStepDeadline).getTime();
+    const wait = deadline - Date.now();
+    if (wait <= 0) {
+      void revealNext();
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void revealNext();
+    }, wait + 50);
+    return () => window.clearTimeout(timer);
+  }, [debate.revealedStepDeadline, debate.id, submitting]);
+
   return (
     <div className="space-y-8">
       {visibleItems.map((item) => (
@@ -160,11 +175,25 @@ export default function LiveDebateSequence({
         </div>
       ))}
 
-      {loadingNext && (
+      {loadingArgument && (
         <div className="rounded-2xl border border-amber-800/60 bg-amber-950/20 p-6">
           <div className="mb-3 flex items-center gap-3 text-amber-300">
             <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-amber-400" />
-            <span className="text-sm font-medium">{getComingUpLabel(nextItem)}</span>
+            <span className="text-sm font-medium">{getLoadingLabel(nextItem)}</span>
+          </div>
+          <div className="space-y-3">
+            <div className="h-4 w-2/3 animate-pulse rounded bg-amber-200/10" />
+            <div className="h-4 w-full animate-pulse rounded bg-amber-200/10" />
+            <div className="h-4 w-5/6 animate-pulse rounded bg-amber-200/10" />
+          </div>
+        </div>
+      )}
+
+      {judgingInProgress && (
+        <div className="rounded-2xl border border-amber-800/60 bg-amber-950/20 p-6">
+          <div className="mb-3 flex items-center gap-3 text-amber-300">
+            <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-amber-400" />
+            <span className="text-sm font-medium">Judge is reviewing the debate…</span>
           </div>
           <div className="space-y-3">
             <div className="h-4 w-2/3 animate-pulse rounded bg-amber-200/10" />
@@ -183,7 +212,8 @@ export default function LiveDebateSequence({
 
       {showPrompt && (
         <div className="rounded-2xl border border-gray-800 bg-gray-900/50 px-4 py-3 text-center text-xs uppercase tracking-[0.25em] text-gray-400">
-          Press <span className="rounded border border-gray-700 bg-black/40 px-2 py-1 text-white">space</span> to continue
+          Press <span className="rounded border border-gray-700 bg-black/40 px-2 py-1 text-white">space</span>{' '}
+          {canPromptForJudge ? 'to judge' : 'to continue'}
         </div>
       )}
     </div>

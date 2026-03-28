@@ -183,6 +183,7 @@ export async function moveDebateToJudging(debateId: string): Promise<Debate> {
       phaseStartedAt: new Date(),
       phaseDeadline: computeDeadlineFromNow(JUDGING_DURATION_SECONDS),
       judgeClaimedAt: null,
+      revealedStepDeadline: computeDeadlineFromNow(60),
     },
   });
 }

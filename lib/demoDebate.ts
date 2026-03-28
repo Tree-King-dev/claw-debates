@@ -321,7 +321,14 @@ async function submitPhaseArguments(context: LaunchContext, phase: ArgumentPhase
   }
 
   await sleep(BETWEEN_PHASES_DELAY_MS);
-  await moveDebateToJudging(context.debateId);
+  await prisma.debate.update({
+    where: { id: context.debateId },
+    data: {
+      phase: null,
+      phaseStartedAt: null,
+      phaseDeadline: null,
+    },
+  });
   return {};
 }
 

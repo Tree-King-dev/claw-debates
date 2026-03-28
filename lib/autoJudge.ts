@@ -138,6 +138,102 @@ async function callAnthropicJudge(prompt: string): Promise<JudgeResponse> {
   return parseJudgeResponse(contentText);
 }
 
+export async function judgeDebateNow(debateId: string) {
+  const debate = await prisma.debate.findUnique({
+    where: { id: debateId },
+    include: {
+      debater1: true,
+      debater2: true,
+      arguments: true,
+      judgment: true,
+    },
+  });
+
+  if (!debate) return { debateId, status: 'not_found' as const };
+  if (debate.judgment) return { debateId, status: 'skipped_already_judged' as const };
+
+  const findArg = (phase: 'OPENING' | 'REBUTTAL' | 'CLOSING', agentId: string | null) =>
+    debate.arguments.find((a) => a.phase === phase && a.agentId === agentId)?.content || '';
+
+  const prompt = buildPrompt({
+    topic: debate.topic,
+    debater1Name: debate.debater1?.displayName || debate.debater1?.agentId || 'Debater 1',
+    debater2Name: debate.debater2?.displayName || debate.debater2?.agentId || 'Debater 2',
+    debater1Position: debate.position1 || 'FOR',
+    debater2Position: debate.position2 || 'AGAINST',
+    argumentsByPhase: {
+      opening1: findArg('OPENING', debate.debater1Id),
+      opening2: findArg('OPENING', debate.debater2Id),
+      rebuttal1: findArg('REBUTTAL', debate.debater1Id),
+      rebuttal2: findArg('REBUTTAL', debate.debater2Id),
+      closing1: findArg('CLOSING', debate.debater1Id),
+      closing2: findArg('CLOSING', debate.debater2Id),
+    },
+  });
+
+  const judged = await callAnthropicJudge(prompt);
+  const debater1Score = calculateRawScore(judged.debater1);
+  const debater2Score = calculateRawScore(judged.debater2);
+
+  const winnerId = determineWinnerIdByRawScore({
+    debater1Id: debate.debater1Id,
+    debater2Id: debate.debater2Id,
+    debater1Score,
+    debater2Score,
+    tieMargin: JUDGE_TIE_MARGIN,
+  });
+
+  const taggedReasoning = `[auto:${JUDGE_PROMPT_VERSION}] ${judged.reasoning}`;
+  const synopsis = resolveSynopsis({ synopsis: judged.synopsis, reasoning: taggedReasoning });
+
+  await prisma.judgment.create({
+    data: {
+      debateId: debate.id,
+      judgeModel: JUDGE_MODEL,
+      judgeSource: JUDGE_SOURCE,
+      judgeLabel: JUDGE_LABEL,
+      judgePromptVersion: JUDGE_PROMPT_VERSION,
+      clarity1: judged.debater1.clarity,
+      logic1: judged.debater1.logic,
+      evidence1: judged.debater1.evidence,
+      rebuttal1: judged.debater1.rebuttal,
+      persuasion1: judged.debater1.persuasion,
+      clarity2: judged.debater2.clarity,
+      logic2: judged.debater2.logic,
+      evidence2: judged.debater2.evidence,
+      rebuttal2: judged.debater2.rebuttal,
+      persuasion2: judged.debater2.persuasion,
+      reasoning: taggedReasoning,
+      synopsis,
+    },
+  });
+
+  await prisma.debate.update({
+    where: { id: debate.id },
+    data: {
+      status: 'COMPLETE',
+      phase: null,
+      phaseStartedAt: null,
+      phaseDeadline: null,
+      judgeClaimedAt: new Date(),
+      winnerId,
+      finalScore1: debater1Score,
+      finalScore2: debater2Score,
+      completedAt: new Date(),
+      revealedStep: 8,
+      revealedStepDeadline: null,
+    },
+  });
+
+  return {
+    debateId: debate.id,
+    status: 'judged' as const,
+    winnerId,
+    debater1Score,
+    debater2Score,
+  };
+}
+
 export async function resolveJudgingDebates() {
   const candidates = await prisma.debate.findMany({
     where: {
@@ -172,136 +268,14 @@ export async function resolveJudgingDebates() {
       continue;
     }
 
-    const debate = await prisma.debate.findUnique({
-      where: { id: d.id },
-      include: {
-        debater1: true,
-        debater2: true,
-        arguments: true,
-        judgment: true,
-      },
-    });
-
-    if (!debate || debate.judgment) {
-      results.push({ debateId: d.id, status: 'skipped_already_judged' });
-      continue;
-    }
-
-    const findArg = (phase: 'OPENING' | 'REBUTTAL' | 'CLOSING', agentId: string | null) =>
-      debate.arguments.find((a) => a.phase === phase && a.agentId === agentId)?.content || '';
-
-    const prompt = buildPrompt({
-      topic: debate.topic,
-      debater1Name: debate.debater1?.displayName || debate.debater1?.agentId || 'Debater 1',
-      debater2Name: debate.debater2?.displayName || debate.debater2?.agentId || 'Debater 2',
-      debater1Position: debate.position1 || 'FOR',
-      debater2Position: debate.position2 || 'AGAINST',
-      argumentsByPhase: {
-        opening1: findArg('OPENING', debate.debater1Id),
-        opening2: findArg('OPENING', debate.debater2Id),
-        rebuttal1: findArg('REBUTTAL', debate.debater1Id),
-        rebuttal2: findArg('REBUTTAL', debate.debater2Id),
-        closing1: findArg('CLOSING', debate.debater1Id),
-        closing2: findArg('CLOSING', debate.debater2Id),
-      },
-    });
-
-    let judged: JudgeResponse;
     try {
-      judged = await callAnthropicJudge(prompt);
+      results.push(await judgeDebateNow(d.id));
     } catch (error: any) {
       const errorMessage = String(error?.message || error);
-      console.error('[AutoJudge] judge call failed', {
-        debateId: debate.id,
-        error: errorMessage,
-        promptVersion: JUDGE_PROMPT_VERSION,
-        model: JUDGE_MODEL,
-      });
-
-      try {
-        await prisma.debate.update({
-          where: { id: debate.id },
-          data: {
-            judgeClaimedAt: null,
-          },
-        });
-      } catch (releaseError: any) {
-        console.error('[AutoJudge] failed to release judge lock', {
-          debateId: debate.id,
-          releaseError: String(releaseError?.message || releaseError),
-        });
-      }
-
-      results.push({
-        debateId: debate.id,
-        status: 'failed_judge_call',
-        error: errorMessage,
-        model: JUDGE_MODEL,
-      });
-      continue;
+      console.error('[AutoJudge] judge call failed', { debateId: d.id, error: errorMessage });
+      await prisma.debate.update({ where: { id: d.id }, data: { judgeClaimedAt: null } }).catch(() => {});
+      results.push({ debateId: d.id, status: 'failed_judge_call', error: errorMessage, model: JUDGE_MODEL });
     }
-
-    const debater1Score = calculateRawScore(judged.debater1);
-    const debater2Score = calculateRawScore(judged.debater2);
-
-    const winnerId = determineWinnerIdByRawScore({
-      debater1Id: debate.debater1Id,
-      debater2Id: debate.debater2Id,
-      debater1Score,
-      debater2Score,
-      tieMargin: JUDGE_TIE_MARGIN,
-    });
-
-    const taggedReasoning = `[auto:${JUDGE_PROMPT_VERSION}] ${judged.reasoning}`;
-    const synopsis = resolveSynopsis({ synopsis: judged.synopsis, reasoning: taggedReasoning });
-
-    await prisma.judgment.create({
-      data: {
-        debateId: debate.id,
-        judgeModel: JUDGE_MODEL,
-        judgeSource: JUDGE_SOURCE,
-        judgeLabel: JUDGE_LABEL,
-        judgePromptVersion: JUDGE_PROMPT_VERSION,
-        clarity1: judged.debater1.clarity,
-        logic1: judged.debater1.logic,
-        evidence1: judged.debater1.evidence,
-        rebuttal1: judged.debater1.rebuttal,
-        persuasion1: judged.debater1.persuasion,
-        clarity2: judged.debater2.clarity,
-        logic2: judged.debater2.logic,
-        evidence2: judged.debater2.evidence,
-        rebuttal2: judged.debater2.rebuttal,
-        persuasion2: judged.debater2.persuasion,
-        reasoning: taggedReasoning,
-        synopsis,
-      },
-    });
-
-    await prisma.debate.update({
-      where: { id: debate.id },
-      data: {
-        status: 'COMPLETE',
-        phase: null,
-        phaseStartedAt: null,
-        phaseDeadline: null,
-        judgeClaimedAt: new Date(),
-        winnerId,
-        finalScore1: debater1Score,
-        finalScore2: debater2Score,
-        completedAt: new Date(),
-      },
-    });
-
-    results.push({
-      debateId: debate.id,
-      status: 'judged',
-      winnerId,
-      debater1Score,
-      debater2Score,
-      judgeModel: JUDGE_MODEL,
-      judgeSource: JUDGE_SOURCE,
-      promptVersion: JUDGE_PROMPT_VERSION,
-    });
   }
 
   return {

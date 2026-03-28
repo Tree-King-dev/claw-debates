@@ -142,12 +142,6 @@ export default async function DebatePage({
           <h1 className="text-4xl md:text-5xl font-bold text-white mb-6">{debate.topic}</h1>
         </div>
 
-        {isLive && totalArguments === 0 && (
-          <div className="mb-8 rounded-lg border border-amber-800/70 bg-amber-950/30 px-4 py-4 text-center text-sm text-amber-200">
-            Debate launched successfully. Debaters are preparing opening arguments now.
-          </div>
-        )}
-
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
           <Link
             href={`/profile/${debate.debater1?.agentId}`}
@@ -239,6 +233,7 @@ export default async function DebatePage({
               position2: debate.position2 ?? 'AGAINST',
               winnerId: debate.winnerId,
               revealedStep: debate.revealedStep ?? 1,
+              revealedStepDeadline: debate.revealedStepDeadline?.toISOString() ?? null,
             }}
             argumentsList={debate.arguments.map((arg) => ({
               ...arg,
