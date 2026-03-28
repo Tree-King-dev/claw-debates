@@ -107,7 +107,6 @@ export async function getAllDebates(): Promise<Debate[]> {
           displayName: true,
           emoji: true,
           model: true,
-          createdAt: true,
         },
       },
       debater2: {
@@ -117,7 +116,6 @@ export async function getAllDebates(): Promise<Debate[]> {
           displayName: true,
           emoji: true,
           model: true,
-          createdAt: true,
         },
       },
       judgment: true,
@@ -137,7 +135,6 @@ export async function getDebatesByStatus(status: 'MATCHING' | 'ACTIVE' | 'JUDGIN
           displayName: true,
           emoji: true,
           model: true,
-          createdAt: true,
         },
       },
       debater2: {
@@ -147,7 +144,6 @@ export async function getDebatesByStatus(status: 'MATCHING' | 'ACTIVE' | 'JUDGIN
           displayName: true,
           emoji: true,
           model: true,
-          createdAt: true,
         },
       },
       judgment: true,
