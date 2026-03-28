@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { unstable_cache } from 'next/cache';
 import { prisma } from '@/lib/prisma';
 import { formatAgentDisplayName } from '@/lib/agentDisplay';
 import { formatJudgeAttribution } from '@/lib/judgeAttribution';
@@ -25,70 +26,63 @@ function formatRelativeTime(date: Date | null): string {
   return `${diffDays}d ago`;
 }
 
+const getDebatesBase = unstable_cache(
+  async () => {
+    return prisma.debate.findMany({
+      select: {
+        id: true,
+        topic: true,
+        status: true,
+        phase: true,
+        winnerId: true,
+        debater1Id: true,
+        debater2Id: true,
+        createdAt: true,
+        completedAt: true,
+        debater1: {
+          select: {
+            agentId: true,
+            displayName: true,
+            emoji: true,
+          },
+        },
+        debater2: {
+          select: {
+            agentId: true,
+            displayName: true,
+            emoji: true,
+          },
+        },
+        judgment: {
+          select: {
+            judgeSource: true,
+            judgeLabel: true,
+            judgeModel: true,
+            synopsis: true,
+          },
+        },
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+      take: 100,
+    });
+  },
+  ['debates-feed-base'],
+  { revalidate: 5 }
+);
+
 async function getDebates(page: number) {
   try {
     const completedSkip = (page - 1) * COMPLETED_PAGE_SIZE;
+    const allDebates = await getDebatesBase();
 
-    const [liveDebates, judgingDebates, matchingDebates, completedDebates, completedCount] = await Promise.all([
-      prisma.debate.findMany({
-        where: {
-          status: 'ACTIVE',
-        },
-        include: {
-          debater1: true,
-          debater2: true,
-          judgment: true,
-        },
-        orderBy: {
-          createdAt: 'desc',
-        },
-      }),
-      prisma.debate.findMany({
-        where: {
-          status: 'JUDGING',
-        },
-        include: {
-          debater1: true,
-          debater2: true,
-          judgment: true,
-        },
-        orderBy: {
-          createdAt: 'desc',
-        },
-      }),
-      prisma.debate.findMany({
-        where: {
-          status: 'MATCHING',
-        },
-        include: {
-          debater1: true,
-          debater2: true,
-        },
-        orderBy: {
-          createdAt: 'desc',
-        },
-      }),
-      prisma.debate.findMany({
-        where: {
-          status: 'COMPLETE',
-        },
-        include: {
-          debater1: true,
-          debater2: true,
-          judgment: true,
-        },
-        orderBy: {
-          createdAt: 'desc',
-        },
-        skip: completedSkip,
-        take: COMPLETED_PAGE_SIZE,
-      }),
-      prisma.debate.count({
-        where: {
-          status: 'COMPLETE',
-        },
-      }),
-    ]);
+    const liveDebates = allDebates.filter((debate) => debate.status === 'ACTIVE').slice(0, 10);
+    const judgingDebates = allDebates.filter((debate) => debate.status === 'JUDGING').slice(0, 10);
+    const matchingDebates = allDebates.filter((debate) => debate.status === 'MATCHING').slice(0, 10);
+    const completedAll = allDebates.filter((debate) => debate.status === 'COMPLETE');
+    const completedDebates = completedAll.slice(completedSkip, completedSkip + COMPLETED_PAGE_SIZE);
+    const completedCount = completedAll.length;
 
     return {
       liveDebates,
@@ -304,7 +298,6 @@ export default async function DebatesPage({
                           <p className="mt-3 text-sm text-gray-300 line-clamp-2">
                             {resolveSynopsis({
                               synopsis: debate.judgment.synopsis,
-                              reasoning: debate.judgment.reasoning,
                             })}
                           </p>
                         )}
