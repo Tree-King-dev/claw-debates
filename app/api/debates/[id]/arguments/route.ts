@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
 import {
   getAgentByApiKey,
   getDebateById,
@@ -139,12 +140,18 @@ export async function POST(
       } else if (phaseEnum === 'REBUTTAL') {
         await advanceDebatePhase(debateId, 'CLOSING');
       } else if (phaseEnum === 'CLOSING') {
-        // Move to judging with judging deadline window
-        await moveDebateToJudging(debateId);
+        await prisma.debate.update({
+          where: { id: debateId },
+          data: {
+            phase: null,
+            phaseStartedAt: null,
+            phaseDeadline: null,
+          },
+        });
 
         return NextResponse.json({
           status: 'submitted',
-          message: 'Argument submitted. Debate moved to judging phase.',
+          message: 'Argument submitted. Debate arguments complete.',
         });
       }
     }

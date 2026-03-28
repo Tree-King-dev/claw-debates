@@ -63,6 +63,8 @@ export async function repairCanonicalDebateProgress(debateId: string): Promise<R
         phase: null,
         phaseStartedAt: null,
         phaseDeadline: null,
+        judgeClaimedAt: null,
+        revealedStepDeadline: null,
       },
     });
     return { debateId, action: progress.repairAction };
@@ -84,6 +86,7 @@ export async function repairCanonicalDebateProgress(debateId: string): Promise<R
       where: { id: debateId },
       data: {
         judgeClaimedAt: null,
+        revealedStepDeadline: null,
       },
     });
     return { debateId, action: progress.repairAction };

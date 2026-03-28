@@ -116,9 +116,9 @@ export function deriveDebateProgressState(params: {
     params.debate.judgeClaimedAt && now.getTime() - params.debate.judgeClaimedAt.getTime() >= JUDGE_CLAIM_STALE_MS
   );
   const isJudgingInProgress = params.debate.status === 'JUDGING' && !isJudgmentGenerated;
-  const isPresentationComplete = isJudgmentGenerated || params.debate.status === 'COMPLETE';
-  const canAdvanceReveal = !isJudgmentGenerated && Boolean(revealableNextStep && revealableNextStep <= orderedTurns.length);
+  const isPresentationComplete = isJudgmentGenerated;
   const canTriggerJudging = !isJudgmentGenerated && isReadyToJudge && storedRevealStep >= 6 && params.debate.status !== 'FORFEITED';
+  const canAdvanceReveal = !isJudgmentGenerated && !canTriggerJudging && Boolean(revealableNextStep && revealableNextStep <= orderedTurns.length);
   const waitingOnGeneration = !isJudgmentGenerated && storedRevealStep <= orderedTurns.length && generatedThroughStep < storedRevealStep;
 
   let compatibilityPhaseLabel: string | null = null;

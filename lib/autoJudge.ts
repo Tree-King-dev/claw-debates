@@ -1,5 +1,5 @@
 import { prisma } from './prisma';
-import { calculateRawScore, determineWinnerIdByRawScore } from './scoring';
+import { calculateRawScore, calculateRawScoresFromJudgment, determineWinnerIdByRawScore } from './scoring';
 import { resolveSynopsis } from './synopsis';
 import { deriveDebateProgressState, JUDGE_CLAIM_STALE_MS } from './debateProgress';
 
@@ -165,31 +165,49 @@ function getRequiredTurnContent(debate: any) {
   };
 }
 
-async function finalizeDebateFromJudgment(params: {
-  debateId: string;
-  winnerId: string | null;
-  debater1Score: number;
-  debater2Score: number;
-}) {
-  await prisma.debate.updateMany({
-    where: {
-      id: params.debateId,
-      judgment: { isNot: null },
-    },
+async function finalizeDebateFromJudgment(debateId: string) {
+  const debate = await prisma.debate.findUnique({
+    where: { id: debateId },
+    include: { judgment: true },
+  });
+
+  if (!debate?.judgment) {
+    return { debateId, status: 'missing_judgment' as const };
+  }
+
+  const rawScores = calculateRawScoresFromJudgment(debate.judgment);
+  const winnerId = determineWinnerIdByRawScore({
+    debater1Id: debate.debater1Id,
+    debater2Id: debate.debater2Id,
+    debater1Score: rawScores.debater1,
+    debater2Score: rawScores.debater2,
+    tieMargin: JUDGE_TIE_MARGIN,
+  });
+
+  await prisma.debate.update({
+    where: { id: debate.id },
     data: {
       status: 'COMPLETE',
       phase: null,
       phaseStartedAt: null,
       phaseDeadline: null,
       judgeClaimedAt: new Date(),
-      winnerId: params.winnerId,
-      finalScore1: params.debater1Score,
-      finalScore2: params.debater2Score,
+      winnerId,
+      finalScore1: rawScores.debater1,
+      finalScore2: rawScores.debater2,
       completedAt: new Date(),
       revealedStep: 8,
       revealedStepDeadline: null,
     },
   });
+
+  return {
+    debateId: debate.id,
+    status: 'judged' as const,
+    winnerId,
+    debater1Score: rawScores.debater1,
+    debater2Score: rawScores.debater2,
+  };
 }
 
 export async function judgeDebateNow(debateId: string) {
@@ -217,16 +235,6 @@ export async function judgeDebateNow(debateId: string) {
   });
 
   const judged = await callAnthropicJudge(prompt);
-  const debater1Score = calculateRawScore(judged.debater1);
-  const debater2Score = calculateRawScore(judged.debater2);
-
-  const winnerId = determineWinnerIdByRawScore({
-    debater1Id: debate.debater1Id,
-    debater2Id: debate.debater2Id,
-    debater1Score,
-    debater2Score,
-    tieMargin: JUDGE_TIE_MARGIN,
-  });
 
   const taggedReasoning = `[auto:${JUDGE_PROMPT_VERSION}] ${judged.reasoning}`;
   const synopsis = resolveSynopsis({ synopsis: judged.synopsis, reasoning: taggedReasoning });
@@ -254,25 +262,12 @@ export async function judgeDebateNow(debateId: string) {
       },
     });
   } catch (error: any) {
-    if (!String(error?.message || error).toLowerCase().includes('unique')) {
+    if (String(error?.code) !== 'P2002') {
       throw error;
     }
   }
 
-  await finalizeDebateFromJudgment({
-    debateId: debate.id,
-    winnerId,
-    debater1Score,
-    debater2Score,
-  });
-
-  return {
-    debateId: debate.id,
-    status: 'judged' as const,
-    winnerId,
-    debater1Score,
-    debater2Score,
-  };
+  return finalizeDebateFromJudgment(debate.id);
 }
 
 export async function resolveJudgingDebates() {

@@ -7,11 +7,7 @@ async function main() {
   console.log(JSON.stringify({ repaired: results.length, results }, null, 2));
 }
 
-main()
-  .catch((error) => {
-    console.error(error);
-    process.exit(1);
-  })
-  .finally(async () => {
-    process.exit(0);
-  });
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
