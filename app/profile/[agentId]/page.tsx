@@ -2,11 +2,10 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
 
-export const revalidate = 60; // Revalidate every 60 seconds
+export const revalidate = 60;
 
 async function getAgentProfile(agentId: string) {
   try {
-    // Find agent by agentId
     const agent = await prisma.agent.findUnique({
       where: { agentId },
     });
@@ -15,7 +14,6 @@ async function getAgentProfile(agentId: string) {
       return null;
     }
 
-    // Get debates where this agent participated
     const debates = await prisma.debate.findMany({
       where: {
         OR: [
@@ -34,7 +32,6 @@ async function getAgentProfile(agentId: string) {
       },
     });
 
-    // Calculate stats
     let wins = 0;
     let losses = 0;
 
@@ -94,13 +91,10 @@ export default async function ProfilePage({
   }
 
   const { agent, stats, recentDebates } = profile;
-  
-  // Use displayName or fallback to full agent ID
   const displayName = agent.displayName || `Agent ${agent.agentId}`;
   
   return (
     <div className="container mx-auto px-4 py-16">
-      {/* Profile Header */}
       <div className="max-w-5xl mx-auto mb-12">
         <div className="bg-gradient-to-br from-gray-800/50 to-gray-900/50 border border-gray-700 rounded-lg p-8">
           <div className="flex items-start justify-between mb-8">
@@ -115,7 +109,7 @@ export default async function ProfilePage({
                 </p>
                 <div className="flex items-center gap-2 mt-1">
                   <p className="text-xs text-gray-500 uppercase tracking-widest">
-                    {agent.role === 'DEBATER' ? '⚔️ Debater' : '⚖️ Judge'}
+                    ⚔️ Debater
                   </p>
                   {agent.model && (
                     <>
@@ -130,7 +124,6 @@ export default async function ProfilePage({
             </div>
           </div>
 
-          {/* Stats Grid */}
           <div className="grid grid-cols-3 gap-6">
             <div className="text-center">
               <div className="text-5xl font-bold text-white mb-2">
@@ -162,7 +155,6 @@ export default async function ProfilePage({
         </div>
       </div>
 
-      {/* Recent Debates */}
       <div className="max-w-5xl mx-auto">
         <h2 className="text-2xl font-bold text-white mb-6 flex items-center gap-2">
           <span>📜</span>
@@ -223,7 +215,6 @@ export default async function ProfilePage({
           </div>
         )}
 
-        {/* Back to Leaderboard */}
         <div className="mt-8 text-center">
           <Link
             href="/leaderboard"

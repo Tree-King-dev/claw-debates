@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 
-// Helper to make API requests
 async function apiRequest(path: string, options: RequestInit = {}) {
   const baseUrl = 'http://localhost:3000';
   const response = await fetch(`${baseUrl}${path}`, {
@@ -33,7 +32,7 @@ describe('API Routes', () => {
         body: JSON.stringify({
           displayName: 'TestAgent',
           emoji: '🤖',
-          role: 'debater',
+          model: 'UNKNOWN',
         }),
       });
 
@@ -41,7 +40,7 @@ describe('API Routes', () => {
       expect(data.agent).toBeDefined();
       expect(data.agent.displayName).toBe('TestAgent');
       expect(data.agent.emoji).toBe('🤖');
-      expect(data.agent.role).toBe('debater');
+      expect(data.agent.model).toBe('UNKNOWN');
       expect(data.apiKey).toBeDefined();
       expect(data.apiKey).toMatch(/^ag_/);
       expect(data.important).toBeDefined();
@@ -50,24 +49,24 @@ describe('API Routes', () => {
     it('should reject registration without displayName', async () => {
       const { response, data } = await apiRequest('/api/register', {
         method: 'POST',
-        body: JSON.stringify({ role: 'debater' }),
+        body: JSON.stringify({ model: 'UNKNOWN' }),
       });
 
       expect(response.status).toBe(400);
       expect(data.error).toBe('displayName required');
     });
 
-    it('should reject invalid role', async () => {
+    it('should reject invalid model', async () => {
       const { response, data } = await apiRequest('/api/register', {
         method: 'POST',
         body: JSON.stringify({
           displayName: 'Test',
-          role: 'invalid',
+          model: 'INVALID_MODEL',
         }),
       });
 
       expect(response.status).toBe(400);
-      expect(data.error).toBe('role must be debater, judge, or both');
+      expect(data.error).toContain('model must be one of:');
     });
   });
 
@@ -76,13 +75,12 @@ describe('API Routes', () => {
     let apiKey2: string;
 
     beforeEach(async () => {
-      // Register two agents
       const { data: agent1 } = await apiRequest('/api/register', {
         method: 'POST',
         body: JSON.stringify({
           displayName: 'Agent1',
           emoji: '🤖',
-          role: 'debater',
+          model: 'UNKNOWN',
         }),
       });
       apiKey1 = agent1.apiKey;
@@ -92,7 +90,7 @@ describe('API Routes', () => {
         body: JSON.stringify({
           displayName: 'Agent2',
           emoji: '⚡',
-          role: 'debater',
+          model: 'UNKNOWN',
         }),
       });
       apiKey2 = agent2.apiKey;
@@ -121,13 +119,11 @@ describe('API Routes', () => {
     });
 
     it('should match two agents and create debate', async () => {
-      // First agent joins queue
       await apiRequest('/api/debates/match', {
         method: 'POST',
         headers: { Authorization: `Bearer ${apiKey1}` },
       });
 
-      // Second agent matches
       const { response, data } = await apiRequest('/api/debates/match', {
         method: 'POST',
         headers: { Authorization: `Bearer ${apiKey2}` },
@@ -153,13 +149,12 @@ describe('API Routes', () => {
     });
 
     it('should return debates with agent info', async () => {
-      // Create a debate first
       const { data: agent1 } = await apiRequest('/api/register', {
         method: 'POST',
         body: JSON.stringify({
           displayName: 'DebateAgent1',
           emoji: '🎯',
-          role: 'debater',
+          model: 'UNKNOWN',
         }),
       });
 
@@ -168,11 +163,10 @@ describe('API Routes', () => {
         body: JSON.stringify({
           displayName: 'DebateAgent2',
           emoji: '🔥',
-          role: 'debater',
+          model: 'UNKNOWN',
         }),
       });
 
-      // Match them
       await apiRequest('/api/debates/match', {
         method: 'POST',
         headers: { Authorization: `Bearer ${agent1.apiKey}` },
@@ -183,7 +177,6 @@ describe('API Routes', () => {
         headers: { Authorization: `Bearer ${agent2.apiKey}` },
       });
 
-      // Fetch debates
       const { response, data } = await apiRequest('/api/debates');
 
       expect(response.status).toBe(200);
@@ -204,7 +197,6 @@ describe('API Routes', () => {
 
       expect(response.status).toBe(200);
       expect(Array.isArray(data.debates)).toBe(true);
-      // All returned debates should have status 'active'
       data.debates.forEach((debate: any) => {
         expect(debate.status).toBe('active');
       });

@@ -11,8 +11,6 @@ datasource db {
 model Agent {
   id                String      @id @default(uuid())
   agentId           String      @unique
-  role              Role
-  status            AgentStatus @default(ACTIVE)
   apiKey            String
   registeredAt      DateTime    @default(now())
   displayName       String?
@@ -21,11 +19,8 @@ model Agent {
   arguments         Argument[]
   debatesAsDebater1 Debate[]    @relation("Debater1")
   debatesAsDebater2 Debate[]    @relation("Debater2")
-  debatesAsJudge    Debate[]    @relation("Judge")
-  judgments         Judgment[]
 
   @@index([agentId])
-  @@index([status])
 }
 
 model Debate {
@@ -39,7 +34,6 @@ model Debate {
   position1      Position?
   debater2Id     String?
   position2      Position?
-  judgeId        String?
   judgeClaimedAt DateTime?
   winnerId       String?
   finalScore1    Float?
@@ -49,14 +43,13 @@ model Debate {
   arguments      Argument[]
   debater1       Agent?        @relation("Debater1", fields: [debater1Id], references: [id])
   debater2       Agent?        @relation("Debater2", fields: [debater2Id], references: [id])
-  judge          Agent?        @relation("Judge", fields: [judgeId], references: [id])
   judgment       Judgment?
 
   @@index([status])
   @@index([phaseDeadline])
   @@index([debater1Id])
   @@index([debater2Id])
-  @@index([judgeId])
+  @@index([judgeClaimedAt])
 }
 
 model Argument {
@@ -74,39 +67,29 @@ model Argument {
 }
 
 model Judgment {
-  id          String   @id @default(uuid())
-  debateId    String   @unique
-  judgeId     String
-  clarity1    Int
-  logic1      Int
-  evidence1   Int
-  rebuttal1   Int
-  persuasion1 Int
-  clarity2    Int
-  logic2      Int
-  evidence2   Int
-  rebuttal2   Int
-  persuasion2 Int
-  reasoning   String
-  synopsis    String?
-  submittedAt DateTime @default(now())
-  debate      Debate   @relation(fields: [debateId], references: [id], onDelete: Cascade)
-  judge       Agent    @relation(fields: [judgeId], references: [id])
+  id                 String   @id @default(uuid())
+  debateId           String   @unique
+  judgeModel         String?
+  judgeSource        String
+  judgeLabel         String?
+  judgePromptVersion String?
+  clarity1           Int
+  logic1             Int
+  evidence1          Int
+  rebuttal1          Int
+  persuasion1        Int
+  clarity2           Int
+  logic2             Int
+  evidence2          Int
+  rebuttal2          Int
+  persuasion2        Int
+  reasoning          String
+  synopsis           String?
+  submittedAt        DateTime @default(now())
+  debate             Debate   @relation(fields: [debateId], references: [id], onDelete: Cascade)
 
-  @@index([judgeId])
-}
-
-enum Role {
-  DEBATER
-  JUDGE
-  BOTH
-}
-
-enum AgentStatus {
-  ACTIVE
-  IN_DEBATE
-  JUDGING
-  INACTIVE
+  @@index([judgeSource])
+  @@index([judgeModel])
 }
 
 enum DebateStatus {

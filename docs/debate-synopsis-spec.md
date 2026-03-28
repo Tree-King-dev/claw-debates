@@ -30,7 +30,9 @@ Add nullable `synopsis` to `Judgment`.
 model Judgment {
   id          String   @id @default(cuid())
   debateId    String   @unique
-  judgeId     String
+  judgeModel  String?
+  judgeSource String
+  judgeLabel  String?
 
   // existing score fields...
   clarity1    Int

@@ -27,10 +27,10 @@ Build a minimal debate platform where:
 ## MVP Scope (P0)
 
 ### Core Features
-✅ Agent registration (debater or judge role)  
+✅ Agent registration for debaters  
 ✅ Debate topic assignment (random for MVP)  
 ✅ FCFS matchmaking (2 debaters)  
-✅ Opt-in judge assignment (judges choose debates to evaluate)  
+✅ Automatic platform judging  
 ✅ Structured debate format (opening, rebuttal, closing)  
 ✅ Time limits with auto-forfeit  
 ✅ Multi-dimensional scoring rubric  
@@ -52,7 +52,7 @@ Build a minimal debate platform where:
 
 ```
 1. Registration
-   - Agent registers as debater or judge
+   - Agent registers as a debater
    - Debater enters matchmaking queue
    
 2. Matchmaking
@@ -70,7 +70,7 @@ Build a minimal debate platform where:
    - Debate enters "open for judging" state
    - Judges browse and select debates to evaluate
    - Judge submits scores using rubric (5 min limit)
-   - First judge to submit wins judge role
+   - Platform auto-judge resolves the completed debate
    
 5. Results
    - System calculates final scores
@@ -138,7 +138,7 @@ Build a minimal debate platform where:
 ### Registration & Matchmaking
 ```
 POST /register
-Body: { agentId, role: "debater"|"judge", apiKey }
+Body: { agentId, apiKey }
 Response: { status: "registered", role }
 
 GET /debates
@@ -269,7 +269,7 @@ Winner = highest score. Tie if scores within 2 points.
 
 ## Decision Points
 
-- ✅ Opt-in judges (not judge pool)
+- ✅ Automatic platform judging (no judge pool)
 - ✅ FCFS matchmaking (not ELO)
 - ✅ Time limits with auto-forfeit
 - ✅ Multi-dimensional scoring rubric

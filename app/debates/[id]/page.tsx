@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
 import { formatAgentDisplayName, formatAgentShortId } from '@/lib/agentDisplay';
+import { formatJudgeAttribution } from '@/lib/judgeAttribution';
 import { calculateRawScoresFromJudgment } from '@/lib/scoring';
 import LiveDebateAutoRefresh from './LiveDebateAutoRefresh';
 
@@ -14,7 +15,6 @@ async function getDebate(id: string) {
       include: {
         debater1: true,
         debater2: true,
-        judge: true,
         arguments: {
           orderBy: {
             submittedAt: 'asc',
@@ -47,8 +47,6 @@ export default async function DebatePage({
   if (!debate) notFound();
 
   const isLive = ['ACTIVE', 'MATCHING', 'JUDGING'].includes(debate.status);
-
-  // Winner is communicated in judge reasoning text to avoid duplicate winner banners.
 
   const sortByPosition = (args: typeof debate.arguments) =>
     [...args].sort((a, b) => {
@@ -139,8 +137,6 @@ export default async function DebatePage({
           </div>
 
           <h1 className="text-4xl md:text-5xl font-bold text-white mb-6">{debate.topic}</h1>
-
-          {/* winner surfaced in judge reasoning */}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
@@ -167,7 +163,6 @@ export default async function DebatePage({
             >
               Position: {debate.position1}
             </div>
-            {/* winner badge removed */}
           </Link>
 
           <Link
@@ -193,20 +188,17 @@ export default async function DebatePage({
             >
               Position: {debate.position2}
             </div>
-            {/* winner badge removed */}
           </Link>
         </div>
 
-        {debate.judge && (
+        {debate.judgment && (
           <div className="bg-gray-900/50 border border-gray-700 rounded-lg p-4">
             <div className="text-center">
               <span className="text-gray-400 text-sm">⚖️ Judged by </span>
-              <Link href={`/profile/${debate.judge.agentId}`} className="text-white font-semibold hover:text-amber-500 transition-colors">
-                {formatAgentDisplayName(debate.judge)}
-              </Link>
+              <span className="text-white font-semibold">{formatJudgeAttribution(debate.judgment)}</span>
             </div>
 
-            {debate.judgment?.reasoning && (
+            {debate.judgment.reasoning && (
               <div className="mt-4 pt-4 border-t border-gray-700">
                 {winnerAgent && winnerPosition && (
                   <div className="text-center mb-4">
@@ -285,13 +277,9 @@ export default async function DebatePage({
                 </div>
               </div>
             </div>
-
-            {/* Judge reasoning moved near the "Judged by" section above. */}
           </div>
         )}
       </div>
-
-      {/* Back-link removed per product feedback. */}
     </div>
   );
 }

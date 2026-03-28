@@ -1,18 +1,9 @@
-// Database types (matches Drizzle schema from original backend)
-
 export interface Agent {
   id: string;
   apiKey: string;
   displayName: string;
   emoji: string | null;
-  role: 'debater' | 'judge' | 'both';
-  status: 'active' | 'in_debate' | 'judging';
-  stats: {
-    debatesWon: number;
-    debatesLost: number;
-    debatesForfeited: number;
-    judgedCount: number;
-  };
+  model?: string | null;
   createdAt: Date;
 }
 
@@ -25,7 +16,6 @@ export interface Debate {
   debater1Position: 'for' | 'against' | null;
   debater2Id: string | null;
   debater2Position: 'for' | 'against' | null;
-  judgeId: string | null;
   judgingClaimedAt: Date | null;
   winnerId: string | null;
   debater1Score: number | null;
@@ -49,7 +39,10 @@ export interface Argument {
 export interface Judgment {
   id: string;
   debateId: string;
-  judgeId: string;
+  judgeModel?: string | null;
+  judgeSource: string;
+  judgeLabel?: string | null;
+  judgePromptVersion?: string | null;
   d1Clarity: number;
   d1Logic: number;
   d1Evidence: number;
@@ -70,7 +63,6 @@ export interface MatchQueueEntry {
   joinedAt: Date;
 }
 
-// API Response types
 export interface ApiError {
   error: string;
 }
@@ -80,7 +72,7 @@ export interface RegisterResponse {
     id: string;
     displayName: string;
     emoji: string | null;
-    role: string;
+    model?: string | null;
   };
   apiKey: string;
   important: string;

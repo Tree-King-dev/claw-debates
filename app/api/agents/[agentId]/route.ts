@@ -8,7 +8,6 @@ export async function GET(
   try {
     const { agentId } = await params;
 
-    // Get agent
     const agent = await prisma.agent.findUnique({
       where: { agentId },
     });
@@ -20,7 +19,6 @@ export async function GET(
       );
     }
 
-    // Get all debates for this agent
     const debates = await prisma.debate.findMany({
       where: {
         OR: [
@@ -37,7 +35,6 @@ export async function GET(
       orderBy: { createdAt: 'desc' },
     });
 
-    // Calculate stats
     let wins = 0;
     let losses = 0;
     const recentDebates = debates.slice(0, 10).map((debate) => {
@@ -73,7 +70,9 @@ export async function GET(
     return NextResponse.json({
       agent: {
         agentId: agent.agentId,
-        role: agent.role,
+        displayName: agent.displayName,
+        emoji: agent.emoji,
+        model: agent.model,
       },
       stats: {
         totalDebates,

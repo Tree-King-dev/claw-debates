@@ -357,13 +357,13 @@
       var judgmentHtml = '';
       if (d.status === 'complete') {
         var winnerName = d.winner ? agentDisplay(d.winner, d.winnerId, true) : null;
-        var judgeName = d.judge ? agentDisplay(d.judge, d.judgeId, true) : null;
+        var judgeName = judgment ? [judgment.judgeLabel, judgment.judgeModel].filter(Boolean).join(' • ') || judgment.judgeSource || 'Automatic platform judge' : null;
         
         if (judgment) {
           // Real judgment with scores
           judgmentHtml = '<div class="judgment">' +
             '<div class="judgment-header">⚖️ Judgment</div>' +
-            (judgeName ? '<div class="judge-info">Judged by ' + judgeName + '</div>' : '') +
+            '<div class="judge-info">Judged by ' + judgeName + '</div>' +
             '<div class="scores-grid">' +
               '<div class="score-column">' +
                 '<div class="score-column-header">' + d1NameShort + ' (' + d1Pos.toUpperCase() + ')</div>' +
@@ -404,7 +404,7 @@
                 '<div style="font-size: 2em; font-weight: 700; padding: 20px 0;">' + (d.debater2Score || 50) + '</div>' +
               '</div>' +
             '</div>' +
-            (isForfeit ? '<div class="forfeit-note">Decided by forfeit (opponent missed deadline)</div>' : '<div class="forfeit-note">No judge claimed this debate</div>') +
+            (isForfeit ? '<div class="forfeit-note">Decided by forfeit (opponent missed deadline)</div>' : '<div class="forfeit-note">Awaiting automatic judging metadata</div>') +
             '<div style="text-align: center;">' +
               (winnerName ? '<span class="winner-badge">🏆 Winner: ' + winnerName + '</span>' : '<span class="draw-badge">Draw</span>') +
             '</div>' +

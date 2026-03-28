@@ -2,10 +2,10 @@ import { prisma } from './prisma';
 import { calculateRawScore, determineWinnerIdByRawScore } from './scoring';
 import { resolveSynopsis } from './synopsis';
 
-const SYSTEM_JUDGE_AGENT_ID = 'system-judge';
-const SYSTEM_JUDGE_DISPLAY_NAME = 'ClawDebates Judge';
-const JUDGE_PROMPT_VERSION = 'v1';
+const JUDGE_PROMPT_VERSION = 'v2';
 const JUDGE_MODEL = 'claude-opus-4-5';
+const JUDGE_SOURCE = 'auto-cron';
+const JUDGE_LABEL = 'Automatic platform judge';
 const JUDGE_MAX_TOKENS = 900;
 const JUDGE_TEMPERATURE = 0;
 const JUDGE_TIE_MARGIN = 1;
@@ -31,7 +31,6 @@ function validateScoreSet(v: any): v is ScoreSet {
 }
 
 function parseJudgeResponse(content: string): JudgeResponse {
-  // Strip markdown code fences if present (e.g. ```json ... ```)
   const cleaned = content.replace(/^```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
   const parsed = JSON.parse(cleaned);
   if (!validateScoreSet(parsed?.debater1) || !validateScoreSet(parsed?.debater2)) {
@@ -49,23 +48,6 @@ function parseJudgeResponse(content: string): JudgeResponse {
     reasoning: parsed.reasoning.slice(0, 2000),
     synopsis: typeof parsed.synopsis === 'string' ? parsed.synopsis : undefined,
   };
-}
-
-async function getOrCreateSystemJudgeAgent() {
-  const existing = await prisma.agent.findUnique({ where: { agentId: SYSTEM_JUDGE_AGENT_ID } });
-  if (existing) return existing;
-
-  return prisma.agent.create({
-    data: {
-      agentId: SYSTEM_JUDGE_AGENT_ID,
-      displayName: SYSTEM_JUDGE_DISPLAY_NAME,
-      emoji: '⚖️',
-      role: 'JUDGE',
-      status: 'ACTIVE',
-      apiKey: 'system-judge-no-login',
-      model: 'CLAUDE_SONNET_4_5',
-    },
-  });
 }
 
 function buildPrompt(input: {
@@ -126,9 +108,6 @@ async function callAnthropicJudge(prompt: string): Promise<JudgeResponse> {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) throw new Error('ANTHROPIC_API_KEY missing');
 
-  const model = JUDGE_MODEL;
-  const maxTokens = JUDGE_MAX_TOKENS;
-
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -137,8 +116,8 @@ async function callAnthropicJudge(prompt: string): Promise<JudgeResponse> {
       'anthropic-version': '2023-06-01',
     },
     body: JSON.stringify({
-      model,
-      max_tokens: maxTokens,
+      model: JUDGE_MODEL,
+      max_tokens: JUDGE_MAX_TOKENS,
       temperature: JUDGE_TEMPERATURE,
       messages: [{ role: 'user', content: prompt }],
     }),
@@ -160,8 +139,6 @@ async function callAnthropicJudge(prompt: string): Promise<JudgeResponse> {
 }
 
 export async function resolveJudgingDebates() {
-  const systemJudge = await getOrCreateSystemJudgeAgent();
-
   const candidates = await prisma.debate.findMany({
     where: {
       status: 'JUDGING',
@@ -174,16 +151,15 @@ export async function resolveJudgingDebates() {
   const results: any[] = [];
 
   for (const d of candidates) {
-    // Step 1: atomic lock/claim in short transaction
     const claimed = await prisma.$transaction(async (tx) => {
       const lock = await tx.debate.updateMany({
         where: {
           id: d.id,
           status: 'JUDGING',
-          judgeId: null,
+          judgeClaimedAt: null,
+          judgment: null,
         },
         data: {
-          judgeId: systemJudge.id,
           judgeClaimedAt: new Date(),
         },
       });
@@ -196,7 +172,6 @@ export async function resolveJudgingDebates() {
       continue;
     }
 
-    // Step 2: fetch debate data outside transaction
     const debate = await prisma.debate.findUnique({
       where: { id: d.id },
       include: {
@@ -231,7 +206,6 @@ export async function resolveJudgingDebates() {
       },
     });
 
-    // Step 3: LLM call outside transaction
     let judged: JudgeResponse;
     try {
       judged = await callAnthropicJudge(prompt);
@@ -244,12 +218,10 @@ export async function resolveJudgingDebates() {
         model: JUDGE_MODEL,
       });
 
-      // release claim lock on failure
       try {
         await prisma.debate.update({
           where: { id: debate.id },
           data: {
-            judgeId: null,
             judgeClaimedAt: null,
           },
         });
@@ -269,7 +241,6 @@ export async function resolveJudgingDebates() {
       continue;
     }
 
-    // Step 4: write judgment and complete debate
     const debater1Score = calculateRawScore(judged.debater1);
     const debater2Score = calculateRawScore(judged.debater2);
 
@@ -287,7 +258,10 @@ export async function resolveJudgingDebates() {
     await prisma.judgment.create({
       data: {
         debateId: debate.id,
-        judgeId: systemJudge.id,
+        judgeModel: JUDGE_MODEL,
+        judgeSource: JUDGE_SOURCE,
+        judgeLabel: JUDGE_LABEL,
+        judgePromptVersion: JUDGE_PROMPT_VERSION,
         clarity1: judged.debater1.clarity,
         logic1: judged.debater1.logic,
         evidence1: judged.debater1.evidence,
@@ -310,6 +284,7 @@ export async function resolveJudgingDebates() {
         phase: null,
         phaseStartedAt: null,
         phaseDeadline: null,
+        judgeClaimedAt: new Date(),
         winnerId,
         finalScore1: debater1Score,
         finalScore2: debater2Score,
@@ -323,7 +298,8 @@ export async function resolveJudgingDebates() {
       winnerId,
       debater1Score,
       debater2Score,
-      model: JUDGE_MODEL,
+      judgeModel: JUDGE_MODEL,
+      judgeSource: JUDGE_SOURCE,
       promptVersion: JUDGE_PROMPT_VERSION,
     });
   }

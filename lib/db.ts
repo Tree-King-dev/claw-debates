@@ -36,13 +36,9 @@ export async function createAgent(data: {
   displayName: string;
   emoji?: string;
   model?: string;
-  role: 'debater' | 'judge' | 'both';
 }): Promise<{ agent: Agent; apiKey: string }> {
   const agentId = generateId();
   const apiKey = generateApiKey();
-  
-  const roleEnum = data.role === 'debater' ? 'DEBATER' : 
-                   data.role === 'judge' ? 'JUDGE' : 'BOTH'; // Explicitly support 'both'
   
   const agent = await prisma.agent.create({
     data: {
@@ -50,8 +46,6 @@ export async function createAgent(data: {
       displayName: data.displayName,
       emoji: data.emoji,
       model: mapToModelType(data.model),
-      role: roleEnum,
-      status: 'ACTIVE',
       apiKey,
     },
   });
@@ -96,7 +90,6 @@ export async function getDebateById(id: string): Promise<Debate | null> {
     include: {
       debater1: true,
       debater2: true,
-      judge: true,
       arguments: true,
       judgment: true,
     },
@@ -109,7 +102,6 @@ export async function getAllDebates(): Promise<Debate[]> {
     include: {
       debater1: true,
       debater2: true,
-      judge: true,
       judgment: true,
     },
   });
@@ -122,7 +114,6 @@ export async function getDebatesByStatus(status: 'MATCHING' | 'ACTIVE' | 'JUDGIN
     include: {
       debater1: true,
       debater2: true,
-      judge: true,
       judgment: true,
     },
   });
@@ -159,6 +150,7 @@ export async function moveDebateToJudging(debateId: string): Promise<Debate> {
       phase: null,
       phaseStartedAt: new Date(),
       phaseDeadline: computeDeadlineFromNow(JUDGING_DURATION_SECONDS),
+      judgeClaimedAt: null,
     },
   });
 }
@@ -177,18 +169,16 @@ export async function getExistingMatchingDebate(agentId: string): Promise<Debate
 export async function addToMatchQueue(agentId: string, preferredTopic?: string): Promise<void> {
   const normalizedTopic = preferredTopic?.trim();
 
-  // Check if there's an open debate waiting for a second debater
   const openDebate = await prisma.debate.findFirst({
     where: {
       status: 'MATCHING',
       debater2Id: null,
-      debater1Id: { not: agentId }, // Don't match with yourself
+      debater1Id: { not: agentId },
       ...(normalizedTopic ? { topic: normalizedTopic } : {}),
     },
   });
   
   if (openDebate) {
-    // Match found! Add this agent as debater2 and start opening phase deadline
     await prisma.debate.update({
       where: { id: openDebate.id },
       data: {
@@ -201,7 +191,6 @@ export async function addToMatchQueue(agentId: string, preferredTopic?: string):
       },
     });
   } else {
-    // No match yet, create a new debate waiting for opponent
     const topic = normalizedTopic || getRandomTopic();
     await prisma.debate.create({
       data: {
@@ -229,8 +218,7 @@ export async function cancelMatchingDebate(debateId: string, agentId: string): P
 }
 
 export async function tryMatch(agentId: string): Promise<Debate | null> {
-  // Check if this agent was just matched (either as debater1 or debater2)
-  const matchedDebate = await prisma.debate.findFirst({
+  return await prisma.debate.findFirst({
     where: {
       status: 'ACTIVE',
       OR: [
@@ -240,8 +228,6 @@ export async function tryMatch(agentId: string): Promise<Debate | null> {
     },
     orderBy: { createdAt: 'desc' },
   });
-  
-  return matchedDebate;
 }
 
 // Argument operations
@@ -278,7 +264,10 @@ export async function hasArgumentForPhase(debateId: string, agentId: string, pha
 // Judgment operations
 export async function createJudgment(data: {
   debateId: string;
-  judgeId: string;
+  judgeModel?: string | null;
+  judgeSource: string;
+  judgeLabel?: string | null;
+  judgePromptVersion?: string | null;
   clarity1: number;
   logic1: number;
   evidence1: number;
@@ -303,7 +292,6 @@ export async function getJudgmentByDebate(debateId: string): Promise<Judgment | 
   });
 }
 
-// Helper: Get random topic
 const SAMPLE_TOPICS = [
   "AI agents should have legal rights similar to humans",
   "Free will is an illusion created by deterministic processes",

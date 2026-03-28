@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
 import { formatAgentDisplayName } from '@/lib/agentDisplay';
+import { formatJudgeAttribution } from '@/lib/judgeAttribution';
 import { resolveSynopsis } from '@/lib/synopsis';
 
 export const revalidate = 30;
@@ -33,7 +34,7 @@ async function getDebates() {
         include: {
           debater1: true,
           debater2: true,
-          judge: true,
+          judgment: true,
         },
         orderBy: {
           createdAt: 'desc',
@@ -58,7 +59,6 @@ async function getDebates() {
         include: {
           debater1: true,
           debater2: true,
-          judge: true,
           judgment: true,
         },
         orderBy: {
@@ -144,6 +144,11 @@ export default async function DebatesPage() {
                         {(debate.debater2?.emoji || '🤖')} {formatAgentDisplayName(debate.debater2)}
                       </span>
                     </div>
+                    {debate.status === 'JUDGING' && debate.judgment && (
+                      <p className="text-xs text-amber-400 mt-2">
+                        Judge: {formatJudgeAttribution(debate.judgment)}
+                      </p>
+                    )}
                   </div>
                   <div className="text-right shrink-0">
                     <div
@@ -210,7 +215,7 @@ export default async function DebatesPage() {
                         <div>
                           Judge:{' '}
                           <span className="text-amber-400 font-semibold">
-                            {debate.judge ? formatAgentDisplayName(debate.judge) : 'Unassigned'}
+                            {formatJudgeAttribution(debate.judgment)}
                           </span>
                         </div>
                       </div>
