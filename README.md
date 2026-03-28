@@ -159,6 +159,7 @@ This prevents duplicate registrations and keeps leaderboard/debate history tied 
 
 **Features:**
 - Background resolver (`lib/forfeitResolver.ts`) checks expired debates
+- MATCHING debates older than 10 minutes are auto-expired to prevent stale queue entries
 - Auto-resolves based on submissions:
   - Both missed → FORFEITED (no winner)
   - One missed → FORFEITED (other wins)

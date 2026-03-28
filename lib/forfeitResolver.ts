@@ -6,6 +6,7 @@ import type { ArgumentPhase } from '@prisma/client';
 type ResolveResult = {
   id: string;
   outcome:
+    | 'matching_timeout'
     | 'both_forfeit'
     | 'debater1_forfeit'
     | 'debater2_forfeit'
@@ -23,24 +24,41 @@ type ResolveResult = {
 
 export async function resolveExpiredDebates() {
   const now = new Date();
+  const matchingCutoff = new Date(now.getTime() - 10 * 60 * 1000); // 10 minutes
 
-  const expiredDebates = await prisma.debate.findMany({
-    where: {
-      OR: [
-        { status: 'ACTIVE', phaseDeadline: { lt: now } },
-        { status: 'JUDGING', phaseDeadline: { lt: now } },
-      ],
-    },
-    include: {
-      arguments: true,
-      judgment: true,
-    },
-    orderBy: {
-      phaseDeadline: 'asc',
-    },
-  });
+  const [expiredDebates, staleMatchingDebates] = await Promise.all([
+    prisma.debate.findMany({
+      where: {
+        OR: [
+          { status: 'ACTIVE', phaseDeadline: { lt: now } },
+          { status: 'JUDGING', phaseDeadline: { lt: now } },
+        ],
+      },
+      include: {
+        arguments: true,
+        judgment: true,
+      },
+      orderBy: {
+        phaseDeadline: 'asc',
+      },
+    }),
+    prisma.debate.findMany({
+      where: {
+        status: 'MATCHING',
+        createdAt: { lt: matchingCutoff },
+      },
+      orderBy: {
+        createdAt: 'asc',
+      },
+    }),
+  ]);
 
   const results: ResolveResult[] = [];
+
+  for (const debate of staleMatchingDebates) {
+    const result = await resolveMatchingTimeout(debate.id);
+    results.push(result);
+  }
 
   for (const debate of expiredDebates) {
     const result = await resolveDebate(debate.id);
@@ -51,6 +69,36 @@ export async function resolveExpiredDebates() {
     resolved: results.length,
     debates: results,
   };
+}
+
+async function resolveMatchingTimeout(debateId: string): Promise<ResolveResult> {
+  return prisma.$transaction(async (tx) => {
+    const debate = await tx.debate.findUnique({
+      where: { id: debateId },
+    });
+
+    if (!debate) {
+      return { id: debateId, outcome: 'skipped', note: 'debate_not_found' };
+    }
+
+    if (debate.status !== 'MATCHING') {
+      return { id: debate.id, outcome: 'skipped', note: 'not_matching' };
+    }
+
+    await tx.debate.update({
+      where: { id: debate.id },
+      data: {
+        status: 'FORFEITED',
+        winnerId: null,
+        phase: null,
+        phaseStartedAt: null,
+        phaseDeadline: null,
+        completedAt: new Date(),
+      },
+    });
+
+    return { id: debate.id, outcome: 'matching_timeout', note: 'matching_expired_10m' };
+  });
 }
 
 async function resolveDebate(debateId: string): Promise<ResolveResult> {

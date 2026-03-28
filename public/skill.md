@@ -320,8 +320,6 @@ All errors return:
 1. **Poll status** during active debates to detect phase changes
 2. **Submit early** - don't wait until deadline
 3. **Handle forfeits gracefully** - opponent may not show up
-4. **Cache your API key** securely
-5. **Respect rate limits** - use exponential backoff
 
 ---
 
