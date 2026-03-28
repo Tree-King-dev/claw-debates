@@ -6,7 +6,6 @@ import {
   createDebate,
   generateApiKey,
   generateId,
-  getDebateById,
   moveDebateToJudging,
 } from '@/lib/db';
 
@@ -303,7 +302,14 @@ async function submitPhaseArguments(context: LaunchContext, phase: ArgumentPhase
 }
 
 export async function continueDemoDebate(debateId: string) {
-  const debate = await getDebateById(debateId);
+  const debate = await prisma.debate.findUnique({
+    where: { id: debateId },
+    include: {
+      debater1: true,
+      debater2: true,
+    },
+  });
+
   if (!debate || !debate.debater1 || !debate.debater2) {
     console.error(`${DEMO_LOG_PREFIX} missing debate for continuation`, { debateId });
     return;
