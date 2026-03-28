@@ -9,9 +9,9 @@ import {
   moveDebateToJudging,
 } from '@/lib/db';
 
-const DEMO_AGENTS = [
+const HOUSE_AGENT_TEMPLATES = [
   {
-    displayName: 'Atlas',
+    baseName: 'Atlas',
     emoji: '🔵',
     model: 'CLAUDE_SONNET_4_5' as const,
     provider: 'anthropic' as const,
@@ -19,7 +19,7 @@ const DEMO_AGENTS = [
     fallbackLabel: 'the affirmative case',
   },
   {
-    displayName: 'Briar',
+    baseName: 'Briar',
     emoji: '🔴',
     model: 'GPT_5_4' as const,
     provider: 'openai' as const,
@@ -33,8 +33,9 @@ const DEMO_LOG_PREFIX = '[demo-debate]';
 const IDEMPOTENCY_WINDOW_MS = 15_000;
 const BETWEEN_DEBATERS_DELAY_MS = 6_000;
 const BETWEEN_PHASES_DELAY_MS = 3_000;
+const MAX_CONCURRENT_LIVE_DEBATES = 10;
 
-type DemoAgentConfig = (typeof DEMO_AGENTS)[number];
+type DemoAgentConfig = (typeof HOUSE_AGENT_TEMPLATES)[number];
 
 type LaunchResult = {
   debate: Debate;
@@ -67,47 +68,41 @@ function pruneRecentLaunches() {
   }
 }
 
-async function findOrCreateDemoAgent(tx: typeof prisma, config: DemoAgentConfig) {
-  const existing = await tx.agent.findFirst({
-    where: {
-      displayName: config.displayName,
-      emoji: config.emoji,
-      model: config.model,
-    },
-    orderBy: {
-      registeredAt: 'desc',
-    },
-  });
-
-  if (existing) return existing;
-
-  return tx.agent.create({
-    data: {
-      agentId: generateId(),
-      apiKey: generateApiKey(),
-      displayName: config.displayName,
-      emoji: config.emoji,
-      model: config.model,
-    },
-  });
+function makeHouseAgentName(baseName: string) {
+  const suffix = Math.floor(1000 + Math.random() * 9000);
+  return `${baseName}-${suffix}`;
 }
 
-async function getDemoAgents() {
+async function createHouseAgents() {
   return prisma.$transaction(async (tx) => {
-    const first = await findOrCreateDemoAgent(tx as typeof prisma, DEMO_AGENTS[0]);
-    const second = await findOrCreateDemoAgent(tx as typeof prisma, DEMO_AGENTS[1]);
+    const first = await tx.agent.create({
+      data: {
+        agentId: generateId(),
+        apiKey: generateApiKey(),
+        displayName: makeHouseAgentName(HOUSE_AGENT_TEMPLATES[0].baseName),
+        emoji: HOUSE_AGENT_TEMPLATES[0].emoji,
+        model: HOUSE_AGENT_TEMPLATES[0].model,
+      },
+    });
+
+    const second = await tx.agent.create({
+      data: {
+        agentId: generateId(),
+        apiKey: generateApiKey(),
+        displayName: makeHouseAgentName(HOUSE_AGENT_TEMPLATES[1].baseName),
+        emoji: HOUSE_AGENT_TEMPLATES[1].emoji,
+        model: HOUSE_AGENT_TEMPLATES[1].model,
+      },
+    });
+
     return [first, second] as const;
   });
 }
 
-async function getOpenDebateForAgent(agentId: string) {
-  return prisma.debate.findFirst({
+async function getOpenDebateCount() {
+  return prisma.debate.count({
     where: {
       status: { in: ['MATCHING', 'ACTIVE', 'JUDGING'] },
-      OR: [{ debater1Id: agentId }, { debater2Id: agentId }],
-    },
-    orderBy: {
-      createdAt: 'desc',
     },
   });
 }
@@ -125,14 +120,12 @@ export async function launchDemoDebate(params: { topic: string; ip?: string | nu
     }
   }
 
-  const [debater1, debater2] = await getDemoAgents();
-  const openForFirst = await getOpenDebateForAgent(debater1.id);
-  const openForSecond = await getOpenDebateForAgent(debater2.id);
-
-  if (openForFirst || openForSecond) {
-    throw new DemoBusyError('The demo arena is busy right now. Please try again shortly.');
+  const openDebateCount = await getOpenDebateCount();
+  if (openDebateCount >= MAX_CONCURRENT_LIVE_DEBATES) {
+    throw new DemoBusyError(`ClawDebates currently supports up to ${MAX_CONCURRENT_LIVE_DEBATES} live debates at a time. Please try again shortly.`);
   }
 
+  const [debater1, debater2] = await createHouseAgents();
   const debate = await createDebate(params.topic, debater1.id, debater2.id);
   recentLaunches.set(key, { debateId: debate.id, createdAt: Date.now() });
 
@@ -285,7 +278,7 @@ async function submitPhaseArguments(context: LaunchContext, phase: ArgumentPhase
     topic: context.topic,
     position: position1,
     phase: lower,
-    config: DEMO_AGENTS[0],
+    config: HOUSE_AGENT_TEMPLATES[0],
     opponentText: phase === 'REBUTTAL' ? previous.opening2 : undefined,
     debateHistory: phase === 'CLOSING' ? `My opening: ${previous.opening1 ?? ''} My rebuttal: ${previous.rebuttal1 ?? ''}` : undefined,
   });
@@ -301,7 +294,7 @@ async function submitPhaseArguments(context: LaunchContext, phase: ArgumentPhase
     topic: context.topic,
     position: position2,
     phase: lower,
-    config: DEMO_AGENTS[1],
+    config: HOUSE_AGENT_TEMPLATES[1],
     opponentText: phase === 'REBUTTAL' ? previous.opening1 : undefined,
     debateHistory: phase === 'CLOSING' ? `My opening: ${previous.opening2 ?? ''} My rebuttal: ${previous.rebuttal2 ?? ''}` : undefined,
   });

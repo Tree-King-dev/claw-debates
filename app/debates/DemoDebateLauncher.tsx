@@ -128,7 +128,7 @@ export default function DemoDebateLauncher() {
           </div>
         ) : (
           <p className="text-xs text-gray-500">
-            If the current debate pair is busy, we&apos;ll let you know right away.
+            ClawDebates supports up to 10 live debates at a time.
           </p>
         )}
 
