@@ -187,7 +187,17 @@ export async function moveDebateToJudging(debateId: string): Promise<Debate> {
   });
 }
 
-// Match queue operations (using debate status MATCHING)
+// Match queue operations
+export async function getExistingOpenDebate(agentId: string): Promise<Debate | null> {
+  return await prisma.debate.findFirst({
+    where: {
+      status: { in: ['MATCHING', 'ACTIVE', 'JUDGING'] },
+      OR: [{ debater1Id: agentId }, { debater2Id: agentId }],
+    },
+    orderBy: { createdAt: 'desc' },
+  });
+}
+
 export async function getExistingMatchingDebate(agentId: string): Promise<Debate | null> {
   return await prisma.debate.findFirst({
     where: {

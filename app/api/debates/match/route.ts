@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAgentByApiKey, addToMatchQueue, tryMatch, getExistingMatchingDebate } from '@/lib/db';
+import { getAgentByApiKey, addToMatchQueue, tryMatch, getExistingOpenDebate } from '@/lib/db';
 
 export async function POST(request: NextRequest) {
   try {
@@ -22,13 +22,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Prevent duplicate queue entries for same agent
-    const existingMatching = await getExistingMatchingDebate(agent.id);
-    if (existingMatching) {
+    // Prevent an agent from participating in more than one open debate at a time
+    const existingOpenDebate = await getExistingOpenDebate(agent.id);
+    if (existingOpenDebate) {
       return NextResponse.json(
         {
-          error: 'Agent already has an active matchmaking entry',
-          debateId: existingMatching.id,
+          error: 'Agent already has an open debate',
+          debateId: existingOpenDebate.id,
+          status: existingOpenDebate.status,
         },
         { status: 409 }
       );
