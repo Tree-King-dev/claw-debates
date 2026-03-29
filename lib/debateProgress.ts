@@ -129,7 +129,7 @@ export function deriveDebateProgressState(params: {
   const isPresentationComplete = isJudgmentGenerated;
   const canTriggerJudging =
     isReadyToJudge &&
-    storedRevealStep >= 6 &&
+    storedRevealStep >= 7 &&
     params.debate.status !== 'FORFEITED' &&
     !isJudgingInProgress;
   const canAdvanceReveal = !isJudgmentGenerated && !canTriggerJudging && Boolean(revealableNextStep && revealableNextStep <= orderedTurns.length);
@@ -139,7 +139,7 @@ export function deriveDebateProgressState(params: {
   if (params.debate.status === 'MATCHING') compatibilityPhaseLabel = 'MATCHING';
   else if (params.debate.status === 'FORFEITED') compatibilityPhaseLabel = 'FORFEITED';
   else if (isJudgmentGenerated) compatibilityPhaseLabel = 'COMPLETE';
-  else if (isJudgingInProgress || canTriggerJudging || storedRevealStep >= 7) compatibilityPhaseLabel = 'JUDGING';
+  else if (isJudgingInProgress) compatibilityPhaseLabel = 'JUDGING';
   else if (params.debate.phase) compatibilityPhaseLabel = params.debate.phase;
   else if (waitingOnGeneration) compatibilityPhaseLabel = orderedTurns[Math.max(0, storedRevealStep - 1)]?.phase ?? 'OPENING';
   else compatibilityPhaseLabel = 'LIVE';
@@ -151,7 +151,7 @@ export function deriveDebateProgressState(params: {
     repairAction = 'CAP_REVEAL_TO_GENERATED_BOUNDARY';
   } else if (params.debate.status === 'JUDGING' && storedRevealStep < 7 && isReadyToJudge) {
     repairAction = 'NORMALIZE_JUDGING_REVEAL';
-  } else if (params.debate.status === 'ACTIVE' && isReadyToJudge && storedRevealStep >= 6) {
+  } else if (params.debate.status === 'ACTIVE' && isReadyToJudge && storedRevealStep >= 7) {
     repairAction = 'NORMALIZE_READY_TO_JUDGE';
   } else if (params.debate.status === 'JUDGING' && !isJudgmentGenerated && isJudgeClaimStale) {
     repairAction = 'RESET_STALE_JUDGE_CLAIM';

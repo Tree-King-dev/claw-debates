@@ -82,7 +82,11 @@ const getNormalizedDebatesFeed = unstable_cache(
       return {
         ...debate,
         phase: progress.compatibilityPhaseLabel,
-        status: progress.isPresentationComplete ? 'COMPLETE' : progress.isJudgingInProgress || progress.canTriggerJudging ? 'JUDGING' : debate.status,
+        status: progress.isPresentationComplete
+          ? 'COMPLETE'
+          : progress.isJudgingInProgress || debate.status === 'JUDGING'
+            ? 'JUDGING'
+            : debate.status,
         revealedStep: progress.canonicalRevealStep,
       };
     });

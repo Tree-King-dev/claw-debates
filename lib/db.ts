@@ -282,8 +282,16 @@ export async function createArgument(data: {
   phase: 'OPENING' | 'REBUTTAL' | 'CLOSING';
   content: string;
 }): Promise<Argument> {
-  return await prisma.argument.create({
-    data,
+  return await prisma.argument.upsert({
+    where: {
+      debateId_agentId_phase: {
+        debateId: data.debateId,
+        agentId: data.agentId,
+        phase: data.phase,
+      },
+    },
+    update: {},
+    create: data,
   });
 }
 
@@ -295,15 +303,18 @@ export async function getArgumentsByDebate(debateId: string): Promise<Argument[]
 }
 
 export async function hasArgumentForPhase(debateId: string, agentId: string, phase: string): Promise<boolean> {
-  const count = await prisma.argument.count({
+  const argument = await prisma.argument.findUnique({
     where: {
-      debateId,
-      agentId,
-      phase: phase as 'OPENING' | 'REBUTTAL' | 'CLOSING',
+      debateId_agentId_phase: {
+        debateId,
+        agentId,
+        phase: phase as 'OPENING' | 'REBUTTAL' | 'CLOSING',
+      },
     },
+    select: { id: true },
   });
-  
-  return count > 0;
+
+  return Boolean(argument);
 }
 
 // Judgment operations

@@ -3,6 +3,7 @@ import { calculateRawScore, calculateRawScoresFromJudgment, determineWinnerIdByR
 import { resolveSynopsis } from './synopsis';
 import { deriveDebateProgressState, JUDGE_CLAIM_STALE_MS } from './debateProgress';
 import { debateLog } from './debateLogger';
+import { canReleaseJudgeClaim } from './judgeClaim';
 
 const JUDGE_PROMPT_VERSION = 'v2';
 const JUDGE_MODEL = 'claude-opus-4-5';
@@ -290,7 +291,7 @@ export async function resolveJudgingDebates() {
         // (all 6 args exist, revealedStep >= 6, no viewer advancing them)
         {
           status: 'ACTIVE',
-          revealedStep: { gte: 6 },
+          revealedStep: { gte: 7 },
           OR: [{ judgeClaimedAt: null }, { judgeClaimedAt: { lt: staleCutoff } }],
         },
       ],
@@ -308,7 +309,7 @@ export async function resolveJudgingDebates() {
         include: { arguments: true, judgment: true },
       });
 
-      if (!current || current.judgment) return false;
+      if (!current || current.judgment) return null;
 
       const progress = deriveDebateProgressState({
         debate: current,
@@ -317,9 +318,10 @@ export async function resolveJudgingDebates() {
       });
 
       if (!progress.isReadyToJudge && !progress.isJudgingInProgress) {
-        return false;
+        return null;
       }
 
+      const claimedAt = new Date();
       const lock = await tx.debate.updateMany({
         where: {
           id: d.id,
@@ -328,12 +330,12 @@ export async function resolveJudgingDebates() {
         },
         data: {
           status: 'JUDGING',
-          judgeClaimedAt: new Date(),
+          judgeClaimedAt: claimedAt,
           revealedStep: Math.max(current.revealedStep ?? 1, 7),
         },
       });
 
-      return lock.count > 0;
+      return lock.count > 0 ? claimedAt : null;
     });
 
     if (!claimed) {
@@ -351,7 +353,35 @@ export async function resolveJudgingDebates() {
     } catch (error: any) {
       const errorMessage = String(error?.message || error);
       debateLog.judgingFailed(d.id, errorMessage);
-      await prisma.debate.update({ where: { id: d.id }, data: { judgeClaimedAt: null } }).catch(() => {});
+
+      const current = await prisma.debate.findUnique({
+        where: { id: d.id },
+        select: {
+          status: true,
+          judgeClaimedAt: true,
+          judgment: { select: { id: true } },
+        },
+      }).catch(() => null);
+
+      if (
+        current &&
+        canReleaseJudgeClaim({
+          currentStatus: current.status,
+          currentClaimedAt: current.judgeClaimedAt,
+          hasJudgment: Boolean(current.judgment),
+          ownedClaimedAt: claimed,
+        })
+      ) {
+        await prisma.debate.updateMany({
+          where: {
+            id: d.id,
+            status: 'JUDGING',
+            judgeClaimedAt: claimed,
+          },
+          data: { judgeClaimedAt: null },
+        }).catch(() => {});
+      }
+
       results.push({ debateId: d.id, status: 'failed_judge_call', error: errorMessage, model: JUDGE_MODEL });
     }
   }

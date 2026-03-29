@@ -8,7 +8,7 @@ import { deriveDebateProgressState } from '@/lib/debateProgress';
  * without needing a real DB. The route follows this decision tree:
  *
  * 1. isPresentationComplete → noop
- * 2. canTriggerJudging → transition to JUDGING, set revealedStep=7
+ * 2. canTriggerJudging → transition to JUDGING after all 6 turns are already visible
  * 3. canAdvanceReveal → advance revealedStep by 1
  * 4. otherwise → noop (waitingOnGeneration or nothing to do)
  */
@@ -79,24 +79,25 @@ describe('reveal-next route decision logic', () => {
   });
 
   describe('trigger judging when ready', () => {
-    it('triggers judging when all 6 args and revealedStep >= 6', () => {
+    it('does not trigger judging at step 6 because the final argument still needs to be revealed', () => {
       const progress = deriveDebateProgressState({
         debate: makeDebate({ revealedStep: 6 }),
+        argumentsList: allSixArgs(),
+        judgment: null,
+      });
+      expect(simulateRevealNextDecision(progress)).toBe('advance_reveal');
+      expect(progress.revealableNextStep).toBe(6);
+    });
+
+    it('triggers judging once all 6 args are already visible at revealedStep 7', () => {
+      const progress = deriveDebateProgressState({
+        debate: makeDebate({ revealedStep: 7, phase: null }),
         argumentsList: allSixArgs(),
         judgment: null,
       });
       expect(simulateRevealNextDecision(progress)).toBe('trigger_judging');
-    });
-
-    it('would set revealedStep to 7 when triggering judging', () => {
-      const progress = deriveDebateProgressState({
-        debate: makeDebate({ revealedStep: 6 }),
-        argumentsList: allSixArgs(),
-        judgment: null,
-      });
-      // Route sets revealedStep = 7, status = JUDGING
+      expect(progress.visibleTurnCount).toBe(6);
       expect(progress.canTriggerJudging).toBe(true);
-      expect(progress.allArgumentsGenerated).toBe(true);
     });
   });
 

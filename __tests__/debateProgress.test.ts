@@ -86,12 +86,24 @@ describe('deriveDebateProgressState', () => {
       }
     });
 
-    it('triggers judging at step 6 instead of advancing', () => {
+    it('reveals the final argument at step 6 before judging starts', () => {
       const state = deriveDebateProgressState({
         debate: makeDebate({ revealedStep: 6 }),
         argumentsList: allSixArgs(),
         judgment: null,
       });
+      expect(state.canTriggerJudging).toBe(false);
+      expect(state.canAdvanceReveal).toBe(true);
+      expect(state.revealableNextStep).toBe(6);
+    });
+
+    it('triggers judging only after all 6 arguments are already visible', () => {
+      const state = deriveDebateProgressState({
+        debate: makeDebate({ revealedStep: 7, phase: null }),
+        argumentsList: allSixArgs(),
+        judgment: null,
+      });
+      expect(state.visibleTurnCount).toBe(6);
       expect(state.canTriggerJudging).toBe(true);
       expect(state.canAdvanceReveal).toBe(false);
     });
@@ -133,9 +145,9 @@ describe('deriveDebateProgressState', () => {
   });
 
   describe('canTriggerJudging conditions', () => {
-    it('is true only when all 6 args exist AND revealedStep >= 6', () => {
+    it('is true only when all 6 args exist AND revealedStep >= 7', () => {
       const state = deriveDebateProgressState({
-        debate: makeDebate({ revealedStep: 6 }),
+        debate: makeDebate({ revealedStep: 7, phase: null }),
         argumentsList: allSixArgs(),
         judgment: null,
       });
@@ -145,16 +157,16 @@ describe('deriveDebateProgressState', () => {
     it('is false when only 5 args exist', () => {
       const fiveArgs = allSixArgs().slice(0, 5);
       const state = deriveDebateProgressState({
-        debate: makeDebate({ revealedStep: 6 }),
+        debate: makeDebate({ revealedStep: 7, phase: null }),
         argumentsList: fiveArgs,
         judgment: null,
       });
       expect(state.canTriggerJudging).toBe(false);
     });
 
-    it('is false when revealedStep < 6 even with all args', () => {
+    it('is false when revealedStep < 7 even with all args', () => {
       const state = deriveDebateProgressState({
-        debate: makeDebate({ revealedStep: 5 }),
+        debate: makeDebate({ revealedStep: 6 }),
         argumentsList: allSixArgs(),
         judgment: null,
       });
@@ -274,9 +286,9 @@ describe('deriveDebateProgressState', () => {
       expect(state.repairAction).toBe('CAP_REVEAL_TO_GENERATED_BOUNDARY');
     });
 
-    it('detects NORMALIZE_READY_TO_JUDGE for ACTIVE with all args and step >= 6', () => {
+    it('detects NORMALIZE_READY_TO_JUDGE for ACTIVE with all args and step >= 7', () => {
       const state = deriveDebateProgressState({
-        debate: makeDebate({ status: 'ACTIVE', revealedStep: 6, phase: null }),
+        debate: makeDebate({ status: 'ACTIVE', revealedStep: 7, phase: null }),
         argumentsList: allSixArgs(),
         judgment: null,
       });

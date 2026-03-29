@@ -6,7 +6,6 @@ import {
   createArgument,
   hasArgumentForPhase,
   advanceDebatePhase,
-  moveDebateToJudging,
 } from '@/lib/db';
 
 export async function POST(
@@ -96,15 +95,6 @@ export async function POST(
       );
     }
 
-    // Check if already submitted for this phase
-    const alreadySubmitted = await hasArgumentForPhase(debateId, agent.id, phaseEnum);
-    if (alreadySubmitted) {
-      return NextResponse.json(
-        { error: 'Already submitted for this phase' },
-        { status: 400 }
-      );
-    }
-
     // Check character limit (500 chars)
     if (content.length > 500) {
       return NextResponse.json(
@@ -113,13 +103,20 @@ export async function POST(
       );
     }
 
-    // Create argument
-    await createArgument({
+    // Create argument idempotently under the DB uniqueness constraint.
+    const argument = await createArgument({
       debateId,
       agentId: agent.id,
       phase: phaseEnum,
       content,
     });
+
+    if (argument.content !== content) {
+      return NextResponse.json(
+        { error: 'Already submitted for this phase with different content' },
+        { status: 409 }
+      );
+    }
 
     // Check if both debaters have submitted for this phase
     const debater1HasSubmitted = await hasArgumentForPhase(

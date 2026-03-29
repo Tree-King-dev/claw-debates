@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { buildRevealDeadline, deriveDebateProgressState, JUDGE_CLAIM_STALE_MS } from '@/lib/debateProgress';
 import { judgeDebateNow } from '@/lib/autoJudge';
 import { debateLog } from '@/lib/debateLogger';
+import { canReleaseJudgeClaim } from '@/lib/judgeClaim';
 
 export const runtime = 'nodejs';
 
@@ -76,6 +77,7 @@ export async function POST(
             debate: {
               revealedStep: 7,
               revealedStepDeadline: nextDeadline,
+              judgeClaimedAt: claimedAt,
               judging: true,
               complete: false,
               waitingOnGeneration: false,
@@ -141,6 +143,7 @@ export async function POST(
     }
 
     if (outcome.kind === 'judging_triggered') {
+      const ownedClaimedAt = outcome.debate.judgeClaimedAt;
       void judgeDebateNow(id).catch(async (error) => {
         debateLog.judgingFailed(id, String(error?.message || error));
 
@@ -150,17 +153,28 @@ export async function POST(
             select: {
               status: true,
               judgeClaimedAt: true,
-              revealedStepDeadline: true,
               judgment: { select: { id: true } },
             },
           });
 
-          if (!current || current.status !== 'JUDGING' || current.judgment) {
+          if (
+            !current ||
+            !canReleaseJudgeClaim({
+              currentStatus: current.status,
+              currentClaimedAt: current.judgeClaimedAt,
+              hasJudgment: Boolean(current.judgment),
+              ownedClaimedAt,
+            })
+          ) {
             return;
           }
 
-          await prisma.debate.update({
-            where: { id },
+          await prisma.debate.updateMany({
+            where: {
+              id,
+              status: 'JUDGING',
+              judgeClaimedAt: ownedClaimedAt,
+            },
             data: {
               judgeClaimedAt: null,
               revealedStepDeadline: null,
