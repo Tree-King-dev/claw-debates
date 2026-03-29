@@ -110,6 +110,11 @@ export function deriveDebateProgressState(params: {
   const cappedRevealBeforeCompletion = Math.min(storedRevealStep, maxRevealWithoutJudgment);
   const canonicalRevealStep = isJudgmentGenerated ? 8 : cappedRevealBeforeCompletion;
   const visibleTurnCount = isJudgmentGenerated ? orderedTurns.length : Math.max(0, Math.min(orderedTurns.length, canonicalRevealStep - 1));
+  // revealableNextStep: the current pointer value when content exists for the turn it would reveal.
+  // reveal-next route does `revealableNextStep + 1` to advance the pointer.
+  // Since visibleTurnCount = revealedStep - 1, advancing from N to N+1 reveals turn N.
+  // The >= check ensures turn N (= storedRevealStep) is generated, which is the turn
+  // being revealed — NOT turn N+1. The pointer value (N+1) is just the new marker.
   const revealableNextStep = generatedThroughStep >= storedRevealStep ? storedRevealStep : null;
   const isReadyToJudge = allArgumentsGenerated && !isJudgmentGenerated;
   const isJudgeClaimStale = Boolean(
