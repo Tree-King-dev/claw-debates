@@ -16,11 +16,12 @@ export type CanonicalTurnKey = (typeof CANONICAL_TURN_ORDER)[number]['key'];
 
 export type DebateWithProgressFields = Pick<Debate, 'id' | 'status' | 'phase' | 'phaseDeadline' | 'phaseStartedAt' | 'revealedStep' | 'revealedStepDeadline' | 'judgeClaimedAt' | 'completedAt' | 'winnerId' | 'finalScore1' | 'finalScore2' | 'debater1Id' | 'debater2Id'>;
 
-export type ArgumentLike = Pick<Argument, 'id' | 'agentId' | 'phase' | 'content' | 'submittedAt'> & {
+export type ArgumentLike = Pick<Argument, 'id' | 'agentId' | 'phase' | 'submittedAt'> & {
+  content?: Argument['content'];
   debateId?: string;
 };
 
-export type JudgmentLike = Pick<Judgment, 'reasoning'> & Partial<Judgment>;
+export type JudgmentLike = Partial<Pick<Judgment, 'reasoning'>> & Partial<Judgment>;
 
 export type CanonicalOrderedTurn = {
   step: number;
@@ -65,6 +66,10 @@ function clampRevealStep(step: number | null | undefined) {
 
 export function addSeconds(seconds: number) {
   return new Date(Date.now() + seconds * 1000);
+}
+
+export function buildRevealDeadline() {
+  return addSeconds(CANONICAL_REVEAL_DEADLINE_SECONDS);
 }
 
 export function getCanonicalOrderedTurns(params: {
@@ -122,7 +127,11 @@ export function deriveDebateProgressState(params: {
   );
   const isJudgingInProgress = params.debate.status === 'JUDGING' && !isJudgmentGenerated;
   const isPresentationComplete = isJudgmentGenerated;
-  const canTriggerJudging = !isJudgmentGenerated && isReadyToJudge && storedRevealStep >= 6 && params.debate.status !== 'FORFEITED';
+  const canTriggerJudging =
+    isReadyToJudge &&
+    storedRevealStep >= 6 &&
+    params.debate.status !== 'FORFEITED' &&
+    !isJudgingInProgress;
   const canAdvanceReveal = !isJudgmentGenerated && !canTriggerJudging && Boolean(revealableNextStep && revealableNextStep <= orderedTurns.length);
   const waitingOnGeneration = !isJudgmentGenerated && storedRevealStep <= orderedTurns.length && generatedThroughStep < storedRevealStep;
 
@@ -172,10 +181,6 @@ export function deriveDebateProgressState(params: {
 
 export function getCanonicalVisibleTurns(state: DebateProgressState) {
   return state.orderedTurns.slice(0, state.visibleTurnCount).filter((turn) => turn.argument);
-}
-
-export function buildRevealDeadline() {
-  return addSeconds(CANONICAL_REVEAL_DEADLINE_SECONDS);
 }
 
 export function getJudgeLockStatus(debate: Pick<Debate, 'judgeClaimedAt'>, now = new Date()) {

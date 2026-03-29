@@ -1,3 +1,4 @@
+import type { Debate, Prisma } from '@prisma/client';
 import { prisma } from './prisma';
 import { deriveDebateProgressState } from './debateProgress';
 import { debateLog } from './debateLogger';
@@ -6,6 +7,19 @@ type RepairResult = {
   debateId: string;
   action: string;
 };
+
+function stateGuard(debate: Pick<Debate, 'status' | 'revealedStep' | 'revealedStepDeadline' | 'judgeClaimedAt' | 'completedAt' | 'phase' | 'phaseStartedAt' | 'phaseDeadline'>) {
+  return {
+    status: debate.status,
+    revealedStep: debate.revealedStep ?? 1,
+    revealedStepDeadline: debate.revealedStepDeadline,
+    judgeClaimedAt: debate.judgeClaimedAt,
+    completedAt: debate.completedAt,
+    phase: debate.phase,
+    phaseStartedAt: debate.phaseStartedAt,
+    phaseDeadline: debate.phaseDeadline,
+  } satisfies Prisma.DebateWhereInput;
+}
 
 export async function repairCanonicalDebateProgress(debateId: string): Promise<RepairResult> {
   const debate = await prisma.debate.findUnique({
@@ -33,9 +47,14 @@ export async function repairCanonicalDebateProgress(debateId: string): Promise<R
 
   debateLog.repairApplied(debateId, progress.repairAction);
 
+  const whereBase = {
+    id: debateId,
+    ...stateGuard(debate),
+  } satisfies Prisma.DebateWhereInput;
+
   if (progress.repairAction === 'FINALIZE_FROM_JUDGMENT') {
-    await prisma.debate.update({
-      where: { id: debateId },
+    const update = await prisma.debate.updateMany({
+      where: whereBase,
       data: {
         status: 'COMPLETE',
         revealedStep: 8,
@@ -46,22 +65,22 @@ export async function repairCanonicalDebateProgress(debateId: string): Promise<R
         completedAt: debate.completedAt ?? new Date(),
       },
     });
-    return { debateId, action: progress.repairAction };
+    return { debateId, action: update.count > 0 ? progress.repairAction : 'skipped_raced' };
   }
 
   if (progress.repairAction === 'CAP_REVEAL_TO_GENERATED_BOUNDARY') {
-    await prisma.debate.update({
-      where: { id: debateId },
+    const update = await prisma.debate.updateMany({
+      where: whereBase,
       data: {
         revealedStep: progress.canonicalRevealStep,
       },
     });
-    return { debateId, action: progress.repairAction };
+    return { debateId, action: update.count > 0 ? progress.repairAction : 'skipped_raced' };
   }
 
   if (progress.repairAction === 'NORMALIZE_READY_TO_JUDGE') {
-    await prisma.debate.update({
-      where: { id: debateId },
+    const update = await prisma.debate.updateMany({
+      where: whereBase,
       data: {
         status: 'ACTIVE',
         phase: null,
@@ -71,29 +90,29 @@ export async function repairCanonicalDebateProgress(debateId: string): Promise<R
         revealedStepDeadline: null,
       },
     });
-    return { debateId, action: progress.repairAction };
+    return { debateId, action: update.count > 0 ? progress.repairAction : 'skipped_raced' };
   }
 
   if (progress.repairAction === 'NORMALIZE_JUDGING_REVEAL') {
-    await prisma.debate.update({
-      where: { id: debateId },
+    const update = await prisma.debate.updateMany({
+      where: whereBase,
       data: {
         status: 'JUDGING',
         revealedStep: 7,
       },
     });
-    return { debateId, action: progress.repairAction };
+    return { debateId, action: update.count > 0 ? progress.repairAction : 'skipped_raced' };
   }
 
   if (progress.repairAction === 'RESET_STALE_JUDGE_CLAIM') {
-    await prisma.debate.update({
-      where: { id: debateId },
+    const update = await prisma.debate.updateMany({
+      where: whereBase,
       data: {
         judgeClaimedAt: null,
         revealedStepDeadline: null,
       },
     });
-    return { debateId, action: progress.repairAction };
+    return { debateId, action: update.count > 0 ? progress.repairAction : 'skipped_raced' };
   }
 
   return { debateId, action: 'none' };

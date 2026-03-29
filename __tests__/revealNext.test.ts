@@ -188,11 +188,9 @@ describe('reveal-next route decision logic', () => {
         argumentsList: allSixArgs(),
         judgment: null,
       });
-      // status is JUDGING so canTriggerJudging requires status !== 'FORFEITED' and
-      // the route WHERE clause requires status: 'ACTIVE'
-      // The progress state still says canTriggerJudging=true (it checks canonical eligibility)
-      // but the route's CAS WHERE (status='ACTIVE') prevents double-judging
       expect(progress.isJudgingInProgress).toBe(true);
+      expect(progress.canTriggerJudging).toBe(false);
+      expect(simulateRevealNextDecision(progress)).toBe('noop_idle');
     });
   });
 });

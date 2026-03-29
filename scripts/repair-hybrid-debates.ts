@@ -1,3 +1,4 @@
+import { prisma } from '../lib/prisma';
 import { repairHybridDebates } from '../lib/repairDebateProgress';
 
 async function main() {
@@ -7,7 +8,11 @@ async function main() {
   console.log(JSON.stringify({ repaired: results.length, results }, null, 2));
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+main()
+  .catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+  });

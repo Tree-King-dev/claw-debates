@@ -1,16 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { deriveDebateProgressState } from '@/lib/debateProgress';
+import { buildRevealDeadline, deriveDebateProgressState, JUDGE_CLAIM_STALE_MS } from '@/lib/debateProgress';
 import { judgeDebateNow } from '@/lib/autoJudge';
 import { debateLog } from '@/lib/debateLogger';
 
 export const runtime = 'nodejs';
-
-const STALE_JUDGE_CLAIM_MS = 10 * 60 * 1000;
-
-function buildRevealDeadline() {
-  return new Date(Date.now() + 60 * 1000);
-}
 
 export async function POST(
   _request: NextRequest,
@@ -58,7 +52,7 @@ export async function POST(
       if (progress.canTriggerJudging) {
         const nextDeadline = buildRevealDeadline();
         const claimedAt = new Date();
-        const staleBefore = new Date(Date.now() - STALE_JUDGE_CLAIM_MS);
+        const staleBefore = new Date(Date.now() - JUDGE_CLAIM_STALE_MS);
 
         const update = await tx.debate.updateMany({
           where: {
@@ -147,19 +141,34 @@ export async function POST(
     }
 
     if (outcome.kind === 'judging_triggered') {
-      void judgeDebateNow(id).catch((error) => {
+      void judgeDebateNow(id).catch(async (error) => {
         debateLog.judgingFailed(id, String(error?.message || error));
-        void prisma.debate.updateMany({
-          where: {
-            id,
-            status: 'JUDGING',
-            judgment: { is: null },
-          },
-          data: {
-            judgeClaimedAt: null,
-            revealedStepDeadline: null,
-          },
-        }).catch(() => {});
+
+        try {
+          const current = await prisma.debate.findUnique({
+            where: { id },
+            select: {
+              status: true,
+              judgeClaimedAt: true,
+              revealedStepDeadline: true,
+              judgment: { select: { id: true } },
+            },
+          });
+
+          if (!current || current.status !== 'JUDGING' || current.judgment) {
+            return;
+          }
+
+          await prisma.debate.update({
+            where: { id },
+            data: {
+              judgeClaimedAt: null,
+              revealedStepDeadline: null,
+            },
+          });
+        } catch {
+          // best-effort cleanup only
+        }
       });
     }
 
