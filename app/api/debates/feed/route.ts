@@ -7,9 +7,14 @@ export const runtime = 'nodejs';
 
 const COMPLETED_PAGE_SIZE = 5;
 
-const getDebatesFeedBase = unstable_cache(
+/**
+ * Feed cache: fetches debates AND applies canonical normalization inside the cache
+ * boundary so cached results are already normalized. This prevents stale cached DB
+ * data from being served with outdated phase/status/revealedStep values.
+ */
+const getNormalizedDebatesFeed = unstable_cache(
   async () => {
-    return prisma.debate.findMany({
+    const debates = await prisma.debate.findMany({
       select: {
         id: true,
         topic: true,
@@ -67,18 +72,9 @@ const getDebatesFeedBase = unstable_cache(
       },
       take: 100,
     });
-  },
-  ['debates-feed-api'],
-  { revalidate: 5 }
-);
 
-export async function GET(request: NextRequest) {
-  try {
-    const page = Math.max(1, Number(new URL(request.url).searchParams.get('page') ?? '1') || 1);
-    const completedSkip = (page - 1) * COMPLETED_PAGE_SIZE;
-    const allDebates = await getDebatesFeedBase();
-
-    const normalized = allDebates.map((debate) => {
+    // Normalize inside cache so cached result is already canonical
+    return debates.map((debate) => {
       const progress = deriveDebateProgressState({
         debate,
         argumentsList: debate.arguments,
@@ -92,6 +88,16 @@ export async function GET(request: NextRequest) {
         revealedStep: progress.canonicalRevealStep,
       };
     });
+  },
+  ['debates-feed-normalized'],
+  { revalidate: 5 }
+);
+
+export async function GET(request: NextRequest) {
+  try {
+    const page = Math.max(1, Number(new URL(request.url).searchParams.get('page') ?? '1') || 1);
+    const completedSkip = (page - 1) * COMPLETED_PAGE_SIZE;
+    const normalized = await getNormalizedDebatesFeed();
 
     const liveDebates = normalized.filter((debate) => debate.status === 'ACTIVE').slice(0, 10);
     const judgingDebates = normalized.filter((debate) => debate.status === 'JUDGING').slice(0, 10);
