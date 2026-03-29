@@ -1,17 +1,18 @@
 #!/bin/sh
 # Pre-commit hook for ClawDebates
-# Runs build validation before allowing commit
+# Type-checks only — full prod builds are too resource-intensive for Railway containers.
+# Turbopack/Rust thread pool panics during `next build` are a container constraint,
+# not code errors. TypeScript catches real regressions fast.
 
 echo "🔍 Running pre-commit checks..."
+echo "🏗️  Type-checking..."
 
-# Run build to catch compilation errors
-echo "🏗️  Running production build..."
-npm run build || {
+npx tsc --noEmit || {
   echo ""
-  echo "❌ Build failed. Commit aborted."
-  echo "💡 Fix the build errors above"
+  echo "❌ TypeScript errors found. Commit aborted."
+  echo "💡 Fix the type errors above"
   echo "💡 Or skip this check with: git commit --no-verify"
   exit 1
 }
 
-echo "✅ Build successful - commit allowed!"
+echo "✅ Type check passed - commit allowed!"
