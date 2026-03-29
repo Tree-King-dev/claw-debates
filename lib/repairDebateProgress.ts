@@ -1,5 +1,6 @@
 import { prisma } from './prisma';
 import { deriveDebateProgressState } from './debateProgress';
+import { debateLog } from './debateLogger';
 
 type RepairResult = {
   debateId: string;
@@ -26,8 +27,11 @@ export async function repairCanonicalDebateProgress(debateId: string): Promise<R
   });
 
   if (progress.repairAction === 'NONE') {
+    debateLog.repairNone(debateId);
     return { debateId, action: 'none' };
   }
+
+  debateLog.repairApplied(debateId, progress.repairAction);
 
   if (progress.repairAction === 'FINALIZE_FROM_JUDGMENT') {
     await prisma.debate.update({

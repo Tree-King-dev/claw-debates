@@ -2,6 +2,7 @@ import { prisma } from './prisma';
 import { calculateRawScore, calculateRawScoresFromJudgment, determineWinnerIdByRawScore } from './scoring';
 import { resolveSynopsis } from './synopsis';
 import { deriveDebateProgressState, JUDGE_CLAIM_STALE_MS } from './debateProgress';
+import { debateLog } from './debateLogger';
 
 const JUDGE_PROMPT_VERSION = 'v2';
 const JUDGE_MODEL = 'claude-opus-4-5';
@@ -201,6 +202,8 @@ async function finalizeDebateFromJudgment(debateId: string) {
     },
   });
 
+  debateLog.judgingCompleted(debate.id, winnerId, rawScores.debater1, rawScores.debater2);
+
   return {
     debateId: debate.id,
     status: 'judged' as const,
@@ -334,15 +337,20 @@ export async function resolveJudgingDebates() {
     });
 
     if (!claimed) {
+      debateLog.judgingSkipped(d.id, 'locked_or_ineligible');
       results.push({ debateId: d.id, status: 'skipped_locked' });
       continue;
+    }
+
+    if (d.status === 'ACTIVE') {
+      debateLog.judgingRecovery(d.id, 'ACTIVE');
     }
 
     try {
       results.push(await judgeDebateNow(d.id));
     } catch (error: any) {
       const errorMessage = String(error?.message || error);
-      console.error('[AutoJudge] judge call failed', { debateId: d.id, error: errorMessage });
+      debateLog.judgingFailed(d.id, errorMessage);
       await prisma.debate.update({ where: { id: d.id }, data: { judgeClaimedAt: null } }).catch(() => {});
       results.push({ debateId: d.id, status: 'failed_judge_call', error: errorMessage, model: JUDGE_MODEL });
     }

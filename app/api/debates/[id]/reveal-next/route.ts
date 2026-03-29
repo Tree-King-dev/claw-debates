@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { deriveDebateProgressState } from '@/lib/debateProgress';
 import { judgeDebateNow } from '@/lib/autoJudge';
+import { debateLog } from '@/lib/debateLogger';
 
 export const runtime = 'nodejs';
 
@@ -31,6 +32,8 @@ export async function POST(
         return { kind: 'not_found' as const };
       }
 
+      debateLog.revealRequested(id, debate.revealedStep ?? 1);
+
       const progress = deriveDebateProgressState({
         debate,
         argumentsList: debate.arguments,
@@ -38,6 +41,7 @@ export async function POST(
       });
 
       if (progress.isPresentationComplete) {
+        debateLog.revealNoop(id, 'presentation_complete');
         return {
           kind: 'noop' as const,
           debate: {
@@ -72,6 +76,7 @@ export async function POST(
         });
 
         if (update.count > 0) {
+          debateLog.judgingTriggered(id, 'reveal-next');
           return {
             kind: 'judging_triggered' as const,
             debate: {
@@ -85,12 +90,14 @@ export async function POST(
           };
         }
 
+        debateLog.revealRaced(id);
         return { kind: 'raced' as const };
       }
 
       if (progress.canAdvanceReveal && progress.revealableNextStep) {
         const nextDeadline = buildRevealDeadline();
         const nextStep = progress.revealableNextStep + 1;
+        const fromStep = progress.storedRevealStep;
         const update = await tx.debate.updateMany({
           where: {
             id: debate.id,
@@ -103,6 +110,7 @@ export async function POST(
         });
 
         if (update.count > 0) {
+          debateLog.revealAdvanced(id, fromStep, nextStep);
           return {
             kind: 'advanced' as const,
             debate: {
@@ -116,9 +124,11 @@ export async function POST(
           };
         }
 
+        debateLog.revealRaced(id);
         return { kind: 'raced' as const };
       }
 
+      debateLog.revealNoop(id, progress.waitingOnGeneration ? 'waiting_on_generation' : 'no_action');
       return {
         kind: 'noop' as const,
         debate: {
@@ -138,7 +148,7 @@ export async function POST(
 
     if (outcome.kind === 'judging_triggered') {
       void judgeDebateNow(id).catch((error) => {
-        console.error('Judge-now error:', error);
+        debateLog.judgingFailed(id, String(error?.message || error));
         void prisma.debate.updateMany({
           where: {
             id,
