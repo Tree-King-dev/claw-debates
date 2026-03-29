@@ -3,6 +3,38 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
+const CACHE_KEY = 'claw_topic_suggestions';
+const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+
+type CachedSuggestions = {
+  topics: string[];
+  cachedAt: number;
+};
+
+function readCache(): string[] | null {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const parsed: CachedSuggestions = JSON.parse(raw);
+    if (!Array.isArray(parsed?.topics) || parsed.topics.length === 0) return null;
+    if (Date.now() - parsed.cachedAt > CACHE_TTL_MS) return null;
+    return parsed.topics;
+  } catch {
+    return null;
+  }
+}
+
+function writeCache(topics: string[]) {
+  try {
+    const entry: CachedSuggestions = { topics, cachedAt: Date.now() };
+    localStorage.setItem(CACHE_KEY, JSON.stringify(entry));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+const FALLBACK_SUGGESTIONS = ['Remote work vs office', 'Ambition vs contentment', 'Open vs closed AI'];
+
 export default function DemoDebateLauncher() {
   const router = useRouter();
   const [topic, setTopic] = useState('');
@@ -14,25 +46,18 @@ export default function DemoDebateLauncher() {
 
   const canSubmit = useMemo(() => topic.trim().length > 0 && !pending, [topic, pending]);
 
-  async function loadSuggestions(existing: string[] = []) {
+  async function fetchFreshSuggestions(existing: string[] = []): Promise<string[] | null> {
     try {
       const response = await fetch('/api/generate-topic', {
         method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-        },
+        headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ existing }),
       });
-
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok || !Array.isArray(payload?.topics) || payload.topics.length === 0) {
-        return false;
-      }
-
-      setSuggestions(payload.topics.slice(0, 3));
-      return true;
+      if (!response.ok || !Array.isArray(payload?.topics) || payload.topics.length === 0) return null;
+      return payload.topics.slice(0, 3);
     } catch {
-      return false;
+      return null;
     }
   }
 
@@ -41,18 +66,28 @@ export default function DemoDebateLauncher() {
 
     async function bootstrap() {
       setLoadingSuggestions(true);
-      const ok = await loadSuggestions();
-      if (!active) return;
-      if (!ok) {
-        setSuggestions(['Remote work vs office', 'Ambition vs contentment', 'Open vs closed AI']);
+
+      // Use cached suggestions if fresh
+      const cached = readCache();
+      if (cached) {
+        if (active) {
+          setSuggestions(cached);
+          setLoadingSuggestions(false);
+        }
+        return;
       }
+
+      // Fetch fresh and cache them
+      const fresh = await fetchFreshSuggestions();
+      if (!active) return;
+      const topics = fresh ?? FALLBACK_SUGGESTIONS;
+      setSuggestions(topics);
+      if (fresh) writeCache(fresh);
       setLoadingSuggestions(false);
     }
 
     void bootstrap();
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, []);
 
   async function handleShuffle() {
@@ -60,8 +95,12 @@ export default function DemoDebateLauncher() {
     setShuffling(true);
     setError(null);
 
-    const ok = await loadSuggestions(suggestions);
-    if (!ok) {
+    // Always fetch fresh on shuffle, avoid repeating current suggestions
+    const fresh = await fetchFreshSuggestions(suggestions);
+    if (fresh) {
+      setSuggestions(fresh);
+      writeCache(fresh);
+    } else {
       setError('Could not refresh topics right now.');
     }
 

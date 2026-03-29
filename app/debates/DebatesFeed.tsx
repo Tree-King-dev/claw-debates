@@ -69,8 +69,8 @@ export default function DebatesFeed() {
   useEffect(() => {
     let active = true;
 
-    async function load() {
-      setLoading(true);
+    async function load(silent = false) {
+      if (!silent) setLoading(true);
       try {
         const response = await fetch(`/api/debates/feed?page=${currentPage}`, { cache: 'no-store' });
         const payload = await response.json();
@@ -78,15 +78,22 @@ export default function DebatesFeed() {
         setData(payload);
       } catch (error) {
         if (!active) return;
-        setData({ liveDebates: [], judgingDebates: [], matchingDebates: [], completedDebates: [], totalPages: 1, currentPage });
+        if (!silent) setData({ liveDebates: [], judgingDebates: [], matchingDebates: [], completedDebates: [], totalPages: 1, currentPage });
       } finally {
-        if (active) setLoading(false);
+        if (active && !silent) setLoading(false);
       }
     }
 
     void load();
+
+    // Poll every 8s when there are live/judging debates — silent refresh so UI doesn't flash
+    const interval = window.setInterval(() => {
+      void load(true);
+    }, 8000);
+
     return () => {
       active = false;
+      window.clearInterval(interval);
     };
   }, [currentPage]);
 

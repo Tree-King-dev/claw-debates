@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import DemoDebateLauncher from './DemoDebateLauncher';
 import DebatesFeed from './DebatesFeed';
 
-export const revalidate = 5;
+export const dynamic = 'force-dynamic';
 
 export default function DebatesPage() {
   return (

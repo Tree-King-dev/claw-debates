@@ -8,6 +8,7 @@ import {
   generateId,
   moveDebateToJudging,
 } from '@/lib/db';
+import { judgeDebateNow } from '@/lib/autoJudge';
 
 const HOUSE_AGENT_TEMPLATES = [
   {
@@ -321,13 +322,9 @@ async function submitPhaseArguments(context: LaunchContext, phase: ArgumentPhase
   }
 
   await sleep(BETWEEN_PHASES_DELAY_MS);
-  await prisma.debate.update({
-    where: { id: context.debateId },
-    data: {
-      phase: null,
-      phaseStartedAt: null,
-      phaseDeadline: null,
-    },
+  await moveDebateToJudging(context.debateId);
+  void judgeDebateNow(context.debateId).catch((error) => {
+    console.error(`${DEMO_LOG_PREFIX} judge call failed`, { debateId: context.debateId, error: String(error) });
   });
   return {};
 }
