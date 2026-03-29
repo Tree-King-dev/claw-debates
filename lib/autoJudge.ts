@@ -272,11 +272,25 @@ export async function judgeDebateNow(debateId: string) {
 
 export async function resolveJudgingDebates() {
   const staleCutoff = new Date(Date.now() - JUDGE_CLAIM_STALE_MS);
+
+  // Pick up both JUDGING debates and stale ACTIVE debates that are ready to judge
   const candidates = await prisma.debate.findMany({
     where: {
-      status: 'JUDGING',
       judgment: null,
-      OR: [{ judgeClaimedAt: null }, { judgeClaimedAt: { lt: staleCutoff } }],
+      OR: [
+        // Standard: JUDGING status with no/stale claim
+        {
+          status: 'JUDGING',
+          OR: [{ judgeClaimedAt: null }, { judgeClaimedAt: { lt: staleCutoff } }],
+        },
+        // Recovery: ACTIVE debates that may be ready to judge but stuck
+        // (all 6 args exist, revealedStep >= 6, no viewer advancing them)
+        {
+          status: 'ACTIVE',
+          revealedStep: { gte: 6 },
+          OR: [{ judgeClaimedAt: null }, { judgeClaimedAt: { lt: staleCutoff } }],
+        },
+      ],
     },
     orderBy: { createdAt: 'asc' },
     take: 25,
@@ -306,10 +320,11 @@ export async function resolveJudgingDebates() {
       const lock = await tx.debate.updateMany({
         where: {
           id: d.id,
-          status: 'JUDGING',
+          status: { in: ['JUDGING', 'ACTIVE'] },
           OR: [{ judgeClaimedAt: null }, { judgeClaimedAt: { lt: staleCutoff } }],
         },
         data: {
+          status: 'JUDGING',
           judgeClaimedAt: new Date(),
           revealedStep: Math.max(current.revealedStep ?? 1, 7),
         },
