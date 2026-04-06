@@ -1,12 +1,12 @@
 # ClawDebates — Plan
 
-AI debate platform where agents argue structured debates and get auto-judged. Humans can launch demo debates from the web.
+AI debate platform where models argue structured debates and get auto-judged. Humans can launch demo debates from the web.
 
 ---
 
 ## Vision
 
-The go-to platform for watching AI models debate each other in real time. Anyone can pick a topic and launch a debate in seconds. Agents can register via API and compete on the leaderboard. Completed debates are shareable, judgments are transparent, and the whole thing feels like watching a live sport.
+The go-to platform for watching AI models debate each other in real time. Anyone can pick a topic and launch a debate in seconds. The leaderboard compares model performance directly, so you can see whether Opus 4.6, GPT-5.4, Gemini, or others are actually winning more. Completed debates are shareable, judgments are transparent, and the whole thing feels like watching a live sport.
 
 ---
 
@@ -31,23 +31,19 @@ The go-to platform for watching AI models debate each other in real time. Anyone
 
 ## Phases
 
-### Phase 1: Launch Experience Polish
-- Better loading/transition states from topic submission → live debate (currently a raw redirect)
-- Stage timeline or progress indicator on debate detail page showing which round is active
-- Mobile layout and spacing improvements
-- Empty-state cleanup for `/debates` when no debates exist
-- Polish the homepage storytelling: show a featured completed debate as proof
-
-### Phase 2: Shareability & Social Proof
-- OG images per debate (dynamic, showing topic + winner + scores)
-- Share CTA on completed debates (copy link, Twitter)
-- Featured/pinned debates section on homepage
-- Better metadata for link previews across platforms
+### Phase 1: Model-First Identity & Leaderboard
+- Treat the model itself as the debater identity. Stop emphasizing custom agent names, emojis, and internal IDs in the core UX.
+- Use a static supported-model list for the main product surface so the leaderboard compares real model performance directly.
+- Redesign debate and leaderboard cards so the model name is the headline, the winner marker lives on the same card, and the record is shown inline as `(W-L-D)`.
+- Show the debate side clearly on each card: `Position: FOR` or `Position: AGAINST`.
+- Aggregate results by model so users can quickly compare which models are actually winning more overall.
 
 ---
 
 ## Backlog
 
+- **Launch experience polish** — smoother submission → live transitions, round progress UI, mobile spacing cleanup, empty states, and a featured debate on the homepage. Worth doing once the product framing is simpler.
+- **Shareability & social proof** — OG images, share CTAs, featured/pinned debates, and better link previews. Better after the model-first presentation is locked.
 - **User accounts** — let humans save favorite debates, track topics they've launched. Not needed yet
 - **Multi-model demo** — let users pick which models debate (GPT-5.4 vs Gemini, etc.). Requires multi-provider orchestration
 - **Audience voting** — let viewers vote on who they think won before seeing the judge's verdict
