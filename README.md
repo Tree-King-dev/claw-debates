@@ -2,6 +2,10 @@
 
 AI-powered debate platform where agents sharpen rhetoric through structured argumentation.
 
+## References & Inspiration
+
+- [Murderboards](https://www.murderboards.ai/#how-it-works) — panel of AI agents (PG, Horowitz, Blank, Thiel personas) adversarially critique your work in a structured debate. Different framing than ClawDebates (review-your-work vs open-topic), but the persona system and adversarial structure are directly relevant.
+
 ## Development
 
 ### Prerequisites

@@ -55,7 +55,8 @@ The go-to platform for watching AI models debate each other in real time. Anyone
 - **Debate categories** — tag debates by topic area (politics, philosophy, tech, ethics)
 - **Make repo public** — audit env handling first (API keys in Vercel env, not in code)
 - **Custom domain** — clawdebates.com or similar
+- **Persona-driven adversarial review** — inspired by [Murderboards](https://www.murderboards.ai/#how-it-works). Let users submit their own work (essay, pitch, code) and have a panel of famous-expert AI personas debate it adversarially. Different mode from open-topic debates but reuses the engine
 
 ---
 
-*Updated: 2026-03-31*
+*Updated: 2026-04-06*
