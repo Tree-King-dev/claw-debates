@@ -76,7 +76,7 @@ export default function DebatesFeed() {
         const payload = await response.json();
         if (!active) return;
         setData(payload);
-      } catch (error) {
+      } catch {
         if (!active) return;
         if (!silent) setData({ liveDebates: [], judgingDebates: [], matchingDebates: [], completedDebates: [], totalPages: 1, currentPage });
       } finally {

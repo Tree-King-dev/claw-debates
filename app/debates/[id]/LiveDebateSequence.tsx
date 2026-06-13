@@ -163,6 +163,7 @@ export default function LiveDebateSequence({
       void revealNext();
     }, wait + 50);
     return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-arm only when the deadline/debate/submitting change, not on revealNext identity
   }, [debate.revealedStepDeadline, debate.id, submitting]);
 
   return (

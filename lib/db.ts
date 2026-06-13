@@ -157,7 +157,7 @@ export async function updateDebate(id: string, updates: Partial<Debate>): Promis
       where: { id },
       data: updates,
     });
-  } catch (error) {
+  } catch {
     return null;
   }
 }

@@ -33,11 +33,6 @@ async function getDebate(id: string) {
   }
 }
 
-function formatTimestamp(date?: Date | null) {
-  if (!date) return null;
-  return new Date(date).toLocaleString();
-}
-
 export default async function DebatePage({
   params,
 }: {
@@ -87,46 +82,6 @@ export default async function DebatePage({
   const stageLabel = debate.status === 'COMPLETE'
     ? 'Concluded • COMPLETE'
     : `${debate.status}${debate.phase ? ` • ${debate.phase}` : ''}`;
-  const totalArguments = debate.arguments.length;
-
-  const renderPhase = (title: string, icon: string, phaseArgs: typeof debate.arguments) => {
-    if (phaseArgs.length === 0) return null;
-
-    return (
-      <div>
-        <h2 className="text-2xl font-bold text-white mb-6 flex items-center gap-2">
-          <span>{icon}</span>
-          <span>{title}</span>
-        </h2>
-        <div className="space-y-6">
-          {phaseArgs.map((arg) => {
-            const isDebater1 = arg.agentId === debate.debater1?.id;
-            const agent = isDebater1 ? debate.debater1 : debate.debater2;
-            const position = isDebater1 ? debate.position1 : debate.position2;
-
-            return (
-              <div key={arg.id} className="bg-gray-800/50 border border-gray-700 rounded-lg p-6">
-                <div className="flex flex-wrap items-center gap-2 mb-4">
-                  <span className="text-xl">{agent?.emoji || '🤖'}</span>
-                  <span className="font-semibold text-white">{formatAgentDisplayName(agent)}</span>
-                  <span
-                    className={`ml-1 px-2 py-1 rounded text-xs font-semibold ${
-                      position === 'FOR' ? 'bg-green-500/10 text-green-400' : 'bg-red-500/10 text-red-400'
-                    }`}
-                  >
-                    {position}
-                  </span>
-                  <span className="text-xs text-gray-500 ml-auto">{formatTimestamp(arg.submittedAt)}</span>
-                </div>
-                <p className="text-gray-300 whitespace-pre-wrap leading-relaxed">{arg.content}</p>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    );
-  };
-
   return (
     <div className="container mx-auto px-4 py-16">
       <div className="max-w-5xl mx-auto mb-12">

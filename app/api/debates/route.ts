@@ -8,9 +8,9 @@ export async function GET(request: NextRequest) {
 
     let debates;
     if (statusParam) {
-      const validStatuses = ['MATCHING', 'ACTIVE', 'JUDGING', 'COMPLETE', 'FORFEITED'];
-      const status = statusParam.toUpperCase();
-      
+      const validStatuses = ['MATCHING', 'ACTIVE', 'JUDGING', 'COMPLETE', 'FORFEITED'] as const;
+      const status = statusParam.toUpperCase() as (typeof validStatuses)[number];
+
       if (!validStatuses.includes(status)) {
         return NextResponse.json(
           { error: 'Invalid status. Must be: matching, active, judging, complete, or forfeited' },
@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
         );
       }
       
-      debates = await getDebatesByStatus(status as any);
+      debates = await getDebatesByStatus(status);
     } else {
       debates = await getAllDebates();
     }

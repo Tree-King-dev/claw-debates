@@ -47,17 +47,22 @@ async function getAgentProfile(agentId: string) {
         else losses++;
       }
 
-      const opponent = isDebater1 ? debate.debater2 : debate.debater1;
+      const opponentAgent = isDebater1 ? debate.debater2 : debate.debater1;
+      const opponent = {
+        agentId: opponentAgent?.agentId ?? 'Unknown',
+        displayName: opponentAgent?.displayName ?? null,
+        emoji: opponentAgent?.emoji ?? null,
+      };
 
       return {
         id: debate.id,
         topic: debate.topic,
         position: isDebater1 ? debate.position1 : debate.position2,
         result: winnerId ? (won ? 'won' : 'lost') : 'tied',
-        opponent: opponent || { agentId: 'Unknown' },
+        opponent,
         createdAt: debate.createdAt,
       };
-    }).filter(Boolean);
+    }).filter((d): d is NonNullable<typeof d> => d !== null);
 
     const totalDebates = debates.length;
     const winRate = totalDebates > 0 ? Math.round((wins / totalDebates) * 100) : 0;
@@ -161,7 +166,7 @@ export default async function ProfilePage({
           </div>
         ) : (
           <div className="space-y-4">
-            {recentDebates.map((debate: any) => (
+            {recentDebates.map((debate) => (
               <Link
                 key={debate.id}
                 href={`/debates/${debate.id}`}

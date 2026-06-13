@@ -25,9 +25,14 @@ type JudgeResponse = {
   synopsis?: string;
 };
 
-function validateScoreSet(v: any): v is ScoreSet {
+function validateScoreSet(v: unknown): v is ScoreSet {
+  if (typeof v !== 'object' || v === null) return false;
+  const obj = v as Record<string, unknown>;
   const keys: Array<keyof ScoreSet> = ['clarity', 'logic', 'evidence', 'rebuttal', 'persuasion'];
-  return keys.every((k) => Number.isInteger(v?.[k]) && v[k] >= 1 && v[k] <= 10);
+  return keys.every((k) => {
+    const value = obj[k];
+    return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 10;
+  });
 }
 
 function parseJudgeResponse(content: string): JudgeResponse {
@@ -128,10 +133,10 @@ async function callAnthropicJudge(prompt: string): Promise<JudgeResponse> {
     throw new Error(`Anthropic API error ${res.status}: ${txt.slice(0, 300)}`);
   }
 
-  const json: any = await res.json();
-  const contentText = (json?.content || [])
-    .filter((c: any) => c?.type === 'text')
-    .map((c: any) => c?.text || '')
+  const json = (await res.json()) as { content?: Array<{ type?: string; text?: string }> };
+  const contentText = (json.content || [])
+    .filter((c) => c?.type === 'text')
+    .map((c) => c?.text || '')
     .join('\n')
     .trim();
 
@@ -234,6 +239,11 @@ export async function judgeDebateNow(debateId: string) {
   };
 }
 
+type JudgeRunResult =
+  | Awaited<ReturnType<typeof judgeDebateNow>>
+  | { debateId: string; status: 'skipped_locked' }
+  | { debateId: string; status: 'failed_judge_call'; error: string; model: string };
+
 export async function resolveJudgingDebates() {
   const candidates = await prisma.debate.findMany({
     where: {
@@ -244,7 +254,7 @@ export async function resolveJudgingDebates() {
     take: 25,
   });
 
-  const results: any[] = [];
+  const results: JudgeRunResult[] = [];
 
   for (const d of candidates) {
     const claimed = await prisma.$transaction(async (tx) => {
@@ -270,8 +280,8 @@ export async function resolveJudgingDebates() {
 
     try {
       results.push(await judgeDebateNow(d.id));
-    } catch (error: any) {
-      const errorMessage = String(error?.message || error);
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : String(error);
       console.error('[AutoJudge] judge call failed', { debateId: d.id, error: errorMessage });
       await prisma.debate.update({ where: { id: d.id }, data: { judgeClaimedAt: null } }).catch(() => {});
       results.push({ debateId: d.id, status: 'failed_judge_call', error: errorMessage, model: JUDGE_MODEL });

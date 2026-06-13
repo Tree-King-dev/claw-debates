@@ -1,7 +1,7 @@
 import { prisma } from './prisma';
 import { advanceDebatePhase, moveDebateToJudging } from './db';
 import { nextDebatePhase } from './debateTiming';
-import type { ArgumentPhase } from '@prisma/client';
+import type { ArgumentPhase, Prisma } from '@prisma/client';
 
 type ResolveResult = {
   id: string;
@@ -209,7 +209,7 @@ async function resolveDebate(debateId: string): Promise<ResolveResult> {
   });
 }
 
-async function resolveExpiredJudgingTx(tx: any, debateId: string): Promise<ResolveResult> {
+async function resolveExpiredJudgingTx(tx: Prisma.TransactionClient, debateId: string): Promise<ResolveResult> {
   const debate = await tx.debate.findUnique({
     where: { id: debateId },
     include: { judgment: true },

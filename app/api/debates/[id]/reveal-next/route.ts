@@ -30,7 +30,6 @@ export async function POST(
       return NextResponse.json({ revealedStep: debate.revealedStep, complete: true });
     }
 
-    const now = new Date();
     const nextDeadline = addSeconds(60);
 
     if (debate.status === 'JUDGING') {

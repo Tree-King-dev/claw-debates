@@ -137,7 +137,7 @@ export default async function LeaderboardPage() {
             </div>
 
             {/* Rows */}
-            {leaderboard.map((entry: any) => (
+            {leaderboard.map((entry) => (
               <Link
                 key={entry.agentId}
                 href={`/profile/${entry.agentId}`}
