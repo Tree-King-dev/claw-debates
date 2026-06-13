@@ -1,18 +1,27 @@
 #!/bin/sh
-# Pre-commit hook for ClawDebates
-# Type-checks only — full prod builds are too resource-intensive for Railway containers.
-# Turbopack/Rust thread pool panics during `next build` are a container constraint,
-# not code errors. TypeScript catches real regressions fast.
+# Pre-commit hook for ClawDebates.
+#
+# Fast local gates only — lint + type-check. The full build and the HTTP
+# integration tests need Postgres and are too heavy to run on every commit
+# (and `next build` can panic in constrained containers), so they run in CI
+# instead (.github/workflows/ci.yml).
 
 echo "🔍 Running pre-commit checks..."
-echo "🏗️  Type-checking..."
 
-npx tsc --noEmit || {
+echo "🧹 Linting..."
+pnpm lint || {
   echo ""
-  echo "❌ TypeScript errors found. Commit aborted."
-  echo "💡 Fix the type errors above"
-  echo "💡 Or skip this check with: git commit --no-verify"
+  echo "❌ ESLint errors found. Commit aborted."
+  echo "💡 Fix the lint errors above, or skip this check with: git commit --no-verify"
   exit 1
 }
 
-echo "✅ Type check passed - commit allowed!"
+echo "🏗️  Type-checking..."
+pnpm typecheck || {
+  echo ""
+  echo "❌ TypeScript errors found. Commit aborted."
+  echo "💡 Fix the type errors above, or skip this check with: git commit --no-verify"
+  exit 1
+}
+
+echo "✅ Pre-commit checks passed!"

@@ -32,8 +32,9 @@ resume) — it's idempotent.
   server on `:3000` and a clean DB. `__tests__/setup.ts` truncates all tables
   before each test, so the suite is isolated. `pnpm test:local` manages the
   server; if you already have `pnpm dev` running, plain `pnpm test` works.
-- **Before committing:** the pre-commit hook runs `tsc --noEmit`. Keep
-  `pnpm lint` clean too (currently 0 problems).
+- **Before committing:** the pre-commit hook runs `pnpm lint` + `pnpm typecheck`.
+  CI (`.github/workflows/ci.yml`) additionally runs `pnpm build` and the
+  integration tests, and enforces lint with `--max-warnings 0` — keep it clean.
 
 Full guide (incl. Docker fallback for non-container machines):
 **[docs/LOCAL_DEV.md](docs/LOCAL_DEV.md)**.

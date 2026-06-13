@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  ci:
+    name: Lint, typecheck, build & test
+    runs-on: ubuntu-latest
+
+    # Postgres service for the build (prisma db push) and integration tests.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: clawdebates
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      # Only these two are required to build; the LLM keys are runtime-only.
+      POSTGRES_PRISMA_URL: postgresql://postgres:postgres@localhost:5432/clawdebates
+      POSTGRES_URL_NON_POOLING: postgresql://postgres:postgres@localhost:5432/clawdebates
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint (no warnings allowed)
+        run: pnpm lint --max-warnings 0
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Write .env.local
+        run: |
+          {
+            echo "POSTGRES_PRISMA_URL=\"$POSTGRES_PRISMA_URL\""
+            echo "POSTGRES_URL_NON_POOLING=\"$POSTGRES_URL_NON_POOLING\""
+          } > .env.local
+
+      - name: Build
+        run: pnpm build
+
+      - name: Integration tests
+        run: |
+          # Boot the built server, wait for health, then run the HTTP tests.
+          # vitest (__tests__/setup.ts) resets the DB before each test.
+          pnpm exec dotenv -e .env.local -- next start -p 3000 &
+          for _ in $(seq 1 30); do
+            curl -sf http://localhost:3000/api/health >/dev/null 2>&1 && break
+            sleep 1
+          done
+          curl -sf http://localhost:3000/api/health >/dev/null 2>&1 || {
+            echo "✖ Server failed to become healthy on :3000"; exit 1;
+          }
+          pnpm test
