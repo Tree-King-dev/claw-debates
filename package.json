@@ -12,6 +12,7 @@
     "test:watch": "vitest",
     "test:local": "bash scripts/test-local.sh",
     "db:setup": "bash scripts/setup-local-db.sh",
+    "db:seed": "dotenv -e .env.local -- node scripts/dev/seed-demo.mjs",
     "postinstall": "prisma generate",
     "prepare": "husky"
   },

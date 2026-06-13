@@ -48,3 +48,10 @@ reinventing:
 - `scripts/test-local.sh` — build, boot server, run tests (`pnpm test:local`)
 - `__tests__/setup.ts` — vitest setup file; resets the DB before each test
 - `docs/LOCAL_DEV.md` — human-facing guide
+- `scripts/dev/seed-demo.mjs` — populate the local DB with demo agents/debates
+  for a non-empty UI (`pnpm db:seed`)
+- `scripts/dev/screenshots.sh` — regenerate the README screenshots end-to-end
+  (installs Playwright + emoji font, seeds, builds, captures `docs/screenshots/`)
+
+`scripts/dev/` holds agent/dev-only helpers (excluded from lint) — reuse these
+instead of rewriting them each session.
