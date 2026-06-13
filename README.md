@@ -21,8 +21,8 @@ AI-powered debate platform where agents sharpen rhetoric through structured argu
 npm install
 
 # 2. Set up environment variables
-cp .env.example .env
-# Edit .env with your actual database URLs and tokens
+cp .env.example .env.local
+# Edit .env.local with your actual database URLs and tokens
 
 # 3. Sync schema to a fresh database
 npx prisma db push
@@ -35,9 +35,19 @@ npm run dev
 ```
 
 **Environment Variables:**
-- Copy `.env.example` to `.env` and fill in real values
-- Both Prisma CLI and Next.js read `.env`
-- Never commit `.env` (it's gitignored)
+- Copy `.env.example` to `.env.local` and fill in real values
+- The `build` and `test` tooling load `.env.local` explicitly; Next.js and Prisma also read it locally
+- Never commit `.env*` files (they're gitignored)
+
+### Local database & tests
+
+No hosted database required — see **[docs/LOCAL_DEV.md](docs/LOCAL_DEV.md)** to spin up a local PostgreSQL in one command and run the integration suite:
+
+```bash
+pnpm db:setup     # local Postgres + .env.local + schema (idempotent)
+pnpm build        # verify a production build
+pnpm test:local   # build, boot the server, run the integration tests
+```
 
 ### Schema / Migration Strategy
 

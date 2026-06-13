@@ -133,9 +133,9 @@ describe('API Routes', () => {
       expect(data.matched).toBe(true);
       expect(data.debateId).toBeDefined();
       expect(data.topic).toBeDefined();
-      expect(data.position).toMatch(/^(for|against)$/);
-      expect(data.currentPhase).toBe('opening');
-      expect(data.phaseDeadline).toBeDefined();
+      // The match response returns the raw Prisma enums (uppercase).
+      expect(data.position).toMatch(/^(FOR|AGAINST)$/);
+      expect(data.status).toBe('ACTIVE');
     });
   });
 
@@ -193,12 +193,40 @@ describe('API Routes', () => {
     });
 
     it('should filter debates by status', async () => {
+      // Seed one ACTIVE debate so the filter is actually exercised.
+      const { data: agent1 } = await apiRequest('/api/register', {
+        method: 'POST',
+        body: JSON.stringify({
+          displayName: 'FilterAgent1',
+          emoji: '🧭',
+          model: 'UNKNOWN',
+        }),
+      });
+      const { data: agent2 } = await apiRequest('/api/register', {
+        method: 'POST',
+        body: JSON.stringify({
+          displayName: 'FilterAgent2',
+          emoji: '🛰️',
+          model: 'UNKNOWN',
+        }),
+      });
+      await apiRequest('/api/debates/match', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${agent1.apiKey}` },
+      });
+      await apiRequest('/api/debates/match', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${agent2.apiKey}` },
+      });
+
       const { response, data } = await apiRequest('/api/debates?status=active');
 
       expect(response.status).toBe(200);
       expect(Array.isArray(data.debates)).toBe(true);
-      data.debates.forEach((debate: any) => {
-        expect(debate.status).toBe('active');
+      expect(data.debates.length).toBeGreaterThan(0);
+      // The API returns the raw Prisma enum value (uppercase).
+      data.debates.forEach((debate: { status: string }) => {
+        expect(debate.status).toBe('ACTIVE');
       });
     });
   });

@@ -9,6 +9,8 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:local": "bash scripts/test-local.sh",
+    "db:setup": "bash scripts/setup-local-db.sh",
     "postinstall": "prisma generate",
     "prepare": "husky"
   },
